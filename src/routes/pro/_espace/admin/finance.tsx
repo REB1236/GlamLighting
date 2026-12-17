@@ -67,7 +67,7 @@ function Finance() {
       </form>
 
       <div className="ax-kpis">
-        <Kpi delta={<Delta before={b.ttc} now={c.ttc} />} label="Chiffre d'affaires showroom TTC" note={`${c.count} vente(s)`} value={mad(c.ttc)} />
+        <Kpi delta={<Delta before={b.ttc} now={c.ttc} />} label="Chiffre d'affaires showroom TTC" note={`${c.count} vente(s) · voir le détail`} to={`/pro/admin/ventes?from=${d.from}&to=${d.to}`} value={mad(c.ttc)} />
         <Kpi label="Chiffre d'affaires HT" value={mad(c.ht)} />
         <Kpi delta={<Delta before={b.margin} now={c.margin} />} label="Marge brute HT" note={c.missingCost ? `${c.missingCost} ligne(s) sans prix d'achat, exclues` : pct(c.marginRate)} value={mad(c.margin)} />
         <Kpi delta={<Delta before={b.expenses} invert now={c.expenses} />} label="Dépenses" to="/pro/admin/depenses" value={mad(c.expenses)} />
@@ -75,7 +75,7 @@ function Finance() {
         <Kpi label="Panier moyen TTC" value={mad(c.avg)} />
         <Kpi label="Commandes pros (HT)" note={`${d.pro.count} commande(s)`} to="/pro/admin/commandes" value={mad(d.pro.ht)} />
         <Kpi label="Achats fournisseurs" note="commandés sur la période" to="/pro/admin/achats" value={mad(d.purchases)} />
-        <Kpi label="Reste à encaisser" note={`${d.due.count} vente(s)`} to="/pro/admin/ventes?status=a_payer" tone={d.due.value ? "alert" : undefined} value={mad(d.due.value)} />
+        <Kpi label="Reste à encaisser" note={`${d.due.count} vente(s)`} to="/pro/admin/pilotage" tone={d.due.value ? "alert" : undefined} value={mad(d.due.value)} />
         <Kpi label="Valeur du stock" note={d.stock.missingCost ? `${d.stock.missingCost} article(s) sans prix` : "au prix d'achat"} to="/pro/admin/stocks" value={mad(d.stock.value)} />
       </div>
 

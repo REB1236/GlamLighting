@@ -50,7 +50,7 @@ export const salesFn = createServerFn({ method: "GET" })
         ...args, PAGE, (page - 1) * PAGE,
       ),
       first<{ n: number; count: number | null; ttc: number | null; due: number | null }>(
-        `SELECT COUNT(*) AS n, SUM(CASE WHEN s.status NOT IN ('annulee','transfert') AND COALESCE(s.collect_excluded, 0) = 0 THEN 1 ELSE 0 END) AS count, SUM(CASE WHEN s.status NOT IN ('annulee','transfert') AND COALESCE(s.collect_excluded, 0) = 0 THEN s.total_ttc ELSE 0 END) AS ttc,
+        `SELECT COUNT(*) AS n, SUM(CASE WHEN s.status NOT IN ('annulee','transfert') THEN 1 ELSE 0 END) AS count, SUM(CASE WHEN s.status NOT IN ('annulee','transfert') THEN s.total_ttc ELSE 0 END) AS ttc,
                 SUM(CASE WHEN s.status NOT IN ('annulee','transfert') AND COALESCE(s.collect_excluded, 0) = 0 THEN MAX(0, s.total_ttc - COALESCE(s.paid, CASE WHEN s.status = 'payee' THEN s.total_ttc ELSE 0 END) - COALESCE(s.credit_ttc, 0)) ELSE 0 END) AS due
          FROM sales s LEFT JOIN contacts c ON c.id = s.contact_id ${where}`,
         ...args,
