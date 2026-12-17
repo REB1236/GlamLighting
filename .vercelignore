@@ -1,0 +1,7 @@
+node_modules
+.data
+.output
+.tanstack
+.vercel/output
+tests
+.env*

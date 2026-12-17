@@ -1,0 +1,1 @@
+{"$schema":"https://openapi.vercel.sh/vercel.json","framework":null,"installCommand":"bun install","buildCommand":"bunx tsr generate && bunx vite build && node scripts/backup-github.mjs","regions":["cdg1"],"crons":[{"path":"/pro/api/cron","schedule":"0 7 * * *"}],"name":"glam-lighting","version":2}
