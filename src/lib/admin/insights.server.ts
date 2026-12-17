@@ -1,6 +1,7 @@
 import { products } from "../catalog.server";
 import { all, first } from "../pro/db.server";
 import { seesCosts } from "../pro/perms";
+import { dueSql } from "./finance.server";
 
 export interface Insight {
   key: string;
@@ -141,12 +142,12 @@ export async function computeInsights(role: string): Promise<Insight[]> {
     });
 
   // 7. Money still to collect.
-  const due = await first<{ n: number; v: number | null }>("SELECT COUNT(*) AS n, SUM(total_ttc - COALESCE(paid,0)) AS v FROM sales WHERE status IN ('acompte','a_payer')");
+  const due = await first<{ n: number; v: number | null }>(`SELECT COUNT(*) AS n, SUM(${dueSql()}) AS v FROM sales WHERE ${dueSql()} > 0`);
   if (due?.n)
     out.push({
       body: "Ventes avec un acompte ou un paiement différé, qui restent à encaisser.",
       key: "due",
-      link: "/pro/admin/ventes?status=a_payer",
+      link: "/pro/admin/pilotage",
       linkLabel: "Voir les ventes",
       title: `${money(due.v ?? 0)} à encaisser sur ${due.n} vente(s)`,
       tone: "watch",

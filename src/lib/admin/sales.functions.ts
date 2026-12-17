@@ -6,6 +6,7 @@ import { assertSameOrigin, audit, requireStaff } from "../pro/auth.server";
 import { all, clean, first, nextNumber, ProError, run } from "../pro/db.server";
 import { seesCosts } from "../pro/perms";
 import { DELIVERY, keysOf, PAYMENTS, SALE_CHANNELS, SALE_STATUS } from "./options";
+import { dueSql } from "./finance.server";
 import { writeSale } from "./sales.server";
 
 const id = z.number().int().positive();
@@ -28,7 +29,7 @@ export const salesFn = createServerFn({ method: "GET" })
     const ORDER: Record<string, string> = {
       ancien: "s.sold_at ASC, s.id ASC",
       client: "lower(COALESCE(NULLIF(s.customer_name, ''), c.last_name, c.company, '')) ASC, s.sold_at DESC",
-      du_desc: "MAX(0, s.total_ttc - COALESCE(s.paid, CASE WHEN s.status = 'payee' THEN s.total_ttc ELSE 0 END) - COALESCE(s.credit_ttc, 0)) DESC, s.sold_at DESC",
+      du_desc: `${dueSql("s")} DESC, s.sold_at DESC`,
       montant_asc: "s.total_ttc ASC, s.id ASC",
       montant_desc: "s.total_ttc DESC, s.id DESC",
       recent: "s.sold_at DESC, s.id DESC",
@@ -51,7 +52,7 @@ export const salesFn = createServerFn({ method: "GET" })
       ),
       first<{ n: number; count: number | null; ttc: number | null; due: number | null }>(
         `SELECT COUNT(*) AS n, SUM(CASE WHEN s.status NOT IN ('annulee','transfert') THEN 1 ELSE 0 END) AS count, SUM(CASE WHEN s.status NOT IN ('annulee','transfert') THEN s.total_ttc ELSE 0 END) AS ttc,
-                SUM(CASE WHEN s.status NOT IN ('annulee','transfert') AND COALESCE(s.collect_excluded, 0) = 0 THEN MAX(0, s.total_ttc - COALESCE(s.paid, CASE WHEN s.status = 'payee' THEN s.total_ttc ELSE 0 END) - COALESCE(s.credit_ttc, 0)) ELSE 0 END) AS due
+                SUM(${dueSql("s")}) AS due
          FROM sales s LEFT JOIN contacts c ON c.id = s.contact_id ${where}`,
         ...args,
       ),

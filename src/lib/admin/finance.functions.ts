@@ -5,7 +5,7 @@ import { assertSameOrigin, audit, requireStaff } from "../pro/auth.server";
 import { all, clean, first, ProError, run } from "../pro/db.server";
 import { EXPENSE_CATEGORIES, keysOf } from "./options";
 import { companySettings } from "./settings.server";
-import { salesFigures } from "./finance.server";
+import { dueSql, salesFigures } from "./finance.server";
 import { stockValue } from "./stock.server";
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date invalide.");
@@ -87,7 +87,7 @@ export const financeFn = createServerFn({ method: "GET" })
          SELECT month, SUM(ttc) AS ttc, SUM(cost) AS cost, SUM(costed) AS costed, SUM(exp) AS exp FROM m GROUP BY month ORDER BY month`,
       ),
       first<{ v: number | null; n: number }>(
-        "SELECT SUM(MAX(0, total_ttc - COALESCE(paid, 0) - COALESCE(credit_ttc, 0))) AS v, COUNT(*) AS n FROM sales WHERE status IN ('acompte','a_payer') AND collect_excluded = 0 AND MAX(0, total_ttc - COALESCE(paid, 0) - COALESCE(credit_ttc, 0)) > 1",
+        `SELECT SUM(${dueSql()}) AS v, COUNT(*) AS n FROM sales WHERE ${dueSql()} > 0`,
       ),
       stockValue(),
     ]);

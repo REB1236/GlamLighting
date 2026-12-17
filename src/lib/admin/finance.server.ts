@@ -36,3 +36,13 @@ export async function salesFigures(from: string, to: string, vat: number) {
   };
 }
 
+
+/**
+ * What is still to collect on a sale, the same everywhere (Ventes, Finance, Pilotage, conseils):
+ * open sales only (acompte, à payer), minus payments and credit notes, sales kept out of the follow-up excluded.
+ */
+export function dueSql(a = "") {
+  const p = a ? `${a}.` : "";
+  const left = `MAX(0, ${p}total_ttc - COALESCE(${p}paid, 0) - COALESCE(${p}credit_ttc, 0))`;
+  return `(CASE WHEN ${p}status IN ('acompte','a_payer') AND COALESCE(${p}collect_excluded, 0) = 0 AND ${left} > 1 THEN ${left} ELSE 0 END)`;
+}
