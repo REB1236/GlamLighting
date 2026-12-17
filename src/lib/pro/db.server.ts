@@ -46,11 +46,11 @@ export async function batch(stmts: { sql: string; args: Bind[] }[]) {
 export async function nextNumber(prefix: string) {
   const year = new Date().getUTCFullYear();
   const name = `${prefix}-${year}`;
-  await run(
-    "INSERT INTO counters (name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1",
+  // One statement: two documents created at the same moment never get the same number.
+  const row = await first<{ value: number }>(
+    "INSERT INTO counters (name, value) VALUES (?, 1) ON CONFLICT(name) DO UPDATE SET value = value + 1 RETURNING value",
     name,
   );
-  const row = await first<{ value: number }>("SELECT value FROM counters WHERE name = ?", name);
   return `${name}-${String(row?.value ?? 1).padStart(4, "0")}`;
 }
 

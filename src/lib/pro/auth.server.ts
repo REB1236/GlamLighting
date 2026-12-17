@@ -1,4 +1,4 @@
-import { deleteCookie, getCookie, getRequestHeader, setCookie } from "@tanstack/react-start/server";
+import { deleteCookie, getCookie, getRequest, getRequestHeader, setCookie } from "@tanstack/react-start/server";
 
 import { all, first, ProError, run } from "./db.server";
 import { can, isStaff, type Area, type Role } from "./perms";
@@ -63,11 +63,35 @@ export function checkPasswordStrength(p: string) {
 }
 
 /** Mutating calls must come from this site. */
+function hostOf(url: string | undefined) {
+  try {
+    return url ? new URL(url).host : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Refuses a change requested from another site (CSRF). Browsers send Origin with every POST; when it is missing,
+ * the browser's Sec-Fetch-Site or Referer decides, and a request with none of them is refused.
+ * Page loads (GET) are not concerned.
+ */
 export function assertSameOrigin() {
-  const origin = getRequestHeader("origin");
   const host = getRequestHeader("host");
-  if (origin && host && new URL(origin).host !== host)
+  const origin = getRequestHeader("origin");
+  if (origin) {
+    if (host && hostOf(origin) !== host) throw new ProError("Requête refusée.", "forbidden");
+    return;
+  }
+  const method = (getRequest()?.method ?? "GET").toUpperCase();
+  if (method === "GET" || method === "HEAD") return;
+  const site = getRequestHeader("sec-fetch-site");
+  if (site) {
+    if (site === "same-origin") return;
     throw new ProError("Requête refusée.", "forbidden");
+  }
+  if (host && hostOf(getRequestHeader("referer")) === host) return;
+  throw new ProError("Requête refusée.", "forbidden");
 }
 
 export async function createSession(userId: number) {

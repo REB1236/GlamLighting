@@ -4,6 +4,7 @@ import { productById } from "@/lib/catalog.server";
 import { tokenFromRequest, userFromToken } from "@/lib/pro/auth.server";
 import { first, run, storage } from "@/lib/pro/db.server";
 import { can } from "@/lib/pro/perms";
+import { mimeFor } from "@/lib/file-types";
 
 const MAX = 25 * 1024 * 1024;
 const ALLOWED = /\.(pdf|dwg|dxf|rvt|rfa|ifc|ies|ldt|zip|jpe?g|png|webp|heic|docx?|xlsx?|skp|3dm|mp4|webm|avif)$/i;
@@ -33,8 +34,8 @@ export const Route = createFileRoute("/pro/api/upload")({
           if (user.role !== "admin") return json({ error: "Accès refusé." }, 403);
           if (!/\.(jpe?g|png|webp|avif|mp4|webm)$/i.test(file.name))
             return json({ error: "Formats acceptés : JPG, PNG, WebP, AVIF, MP4, WebM." }, 400);
-          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type || "application/octet-stream" } });
-          const m = await run("INSERT INTO journal_media (r2_key, filename, mime, size) VALUES (?, ?, ?, ?)", key, file.name, file.type || null, file.size);
+          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: mimeFor(file.name) } });
+          const m = await run("INSERT INTO journal_media (r2_key, filename, mime, size) VALUES (?, ?, ?, ?)", key, file.name, mimeFor(file.name), file.size);
           return json({ id: m.id, ok: true, url: `/journal/media/${m.id}` });
         }
 
@@ -44,7 +45,7 @@ export const Route = createFileRoute("/pro/api/upload")({
           if (!p) return json({ error: "Projet introuvable." }, 404);
           if (purpose === "inspiration" && !/\.(jpe?g|png|webp|heic)$/i.test(file.name))
             return json({ error: "Les photos d'inspiration doivent être des images." }, 400);
-          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type || "application/octet-stream" } });
+          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: mimeFor(file.name) } });
           await run(
             "INSERT INTO files (owner_company_id, project_id, kind, r2_key, filename, mime, size, uploaded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             user.company_id,
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/pro/api/upload")({
             purpose,
             key,
             file.name,
-            file.type || null,
+            mimeFor(file.name),
             file.size,
             user.id,
           );
@@ -65,14 +66,14 @@ export const Route = createFileRoute("/pro/api/upload")({
           const quoteId = Number(form.get("quoteId"));
           const q = await first<{ id: number; company_id: number }>("SELECT id, company_id FROM quotes WHERE id = ?", quoteId);
           if (!q) return json({ error: "Devis introuvable." }, 404);
-          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type || "application/octet-stream" } });
+          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: mimeFor(file.name) } });
           await run(
             "INSERT INTO files (owner_company_id, quote_id, kind, r2_key, filename, mime, size, uploaded_by) VALUES (?, ?, 'quote', ?, ?, ?, ?, ?)",
             q.company_id,
             q.id,
             key,
             file.name,
-            file.type || null,
+            mimeFor(file.name),
             file.size,
             user.id,
           );
@@ -89,7 +90,7 @@ export const Route = createFileRoute("/pro/api/upload")({
           const product = ref ? (products.find((x) => x.ref.toLowerCase() === ref || String(x.id) === ref) ?? null) : null;
           if (!["fiche", "dwg", "bim", "ies", "notice", "certification", "catalogue"].includes(kind)) return json({ error: "Type invalide." }, 400);
           if (!["partner", "premium", "signature"].includes(tier)) return json({ error: "Niveau invalide." }, 400);
-          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: file.type || "application/octet-stream" } });
+          await storage().put(key, await file.arrayBuffer(), { httpMetadata: { contentType: mimeFor(file.name) } });
           await run(
             "INSERT INTO documents (product_id, brand, kind, title, r2_key, filename, size, min_tier) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             product?.id ?? null,

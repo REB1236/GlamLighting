@@ -128,9 +128,18 @@ export const saveSaleFn = createServerFn({ method: "POST" })
       data.sold_at, data.contact_id ?? null, clean(data.customer_name, 160), data.channel, data.payment ?? null, data.status, data.delivery,
       data.delivery_date ?? null, clean(data.delivery_address, 300), data.discount ?? null, data.paid ?? null, clean(data.notes, 4000), data.user_id ?? me.id,
     ] as const;
+    type Snap = { number: string; status: string; paid: number | null; total_ttc: number; discount: number | null; payment: string | null; sold_at: string; customer_name: string | null; contact_id: number | null; user_id: number | null; lines: number | null };
+    const snap = (id: number) =>
+      first<Snap>(
+        `SELECT number, status, paid, total_ttc, discount, payment, sold_at, customer_name, contact_id, user_id,
+                (SELECT COALESCE(SUM(qty), 0) FROM sale_lines WHERE sale_id = sales.id) AS lines FROM sales WHERE id = ?`,
+        id,
+      );
+    let old: Snap | null = null;
     if (saleId) {
-      const cur = await first<{ number: string }>("SELECT number FROM sales WHERE id = ?", saleId);
+      const cur = await snap(saleId);
       if (!cur) throw new ProError("Vente introuvable.", "notfound");
+      old = cur;
       number = cur.number;
     } else {
       number = await nextNumber("VT");
@@ -147,7 +156,17 @@ export const saveSaleFn = createServerFn({ method: "POST" })
       saleId,
     );
     if (data.contact_id && active) await run("UPDATE contacts SET status = 'client', updated_at = datetime('now') WHERE id = ? AND status = 'prospect'", data.contact_id);
-    await audit(me, "commandes", data.id ? "Vente modifiée" : "Vente enregistrée", `${number} : ${total.toFixed(2)} MAD`);
+    // Before → after of what changed, so every correction can be traced back to who made it.
+    let detail = `${number} : ${total.toFixed(2)} MAD`;
+    if (old) {
+      const now = await snap(saleId);
+      const label: Record<string, string> = { contact_id: "client", customer_name: "nom client", discount: "remise", lines: "pièces", paid: "payé", payment: "paiement", sold_at: "date", status: "statut", total_ttc: "total", user_id: "vendeur" };
+      const changes = now
+        ? (Object.keys(label) as (keyof Snap)[]).filter((k) => String(old?.[k] ?? "") !== String(now[k] ?? "")).map((k) => `${label[k]} ${old?.[k] ?? "—"} → ${now[k] ?? "—"}`)
+        : [];
+      detail = `${number} : ${changes.length ? changes.join(" ; ") : "aucun changement de montant ou de statut"}`;
+    }
+    await audit(me, "commandes", data.id ? "Vente modifiée" : "Vente enregistrée", detail);
     return { id: saleId, number };
   });
 

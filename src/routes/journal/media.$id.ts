@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 
+import { mimeFor } from "@/lib/file-types";
 import { first, storage } from "@/lib/pro/db.server";
 
 /** Photographs and videos uploaded from the back-office (public). */
@@ -23,7 +24,8 @@ export const Route = createFileRoute("/journal/media/$id")({
             "CDN-Cache-Control": "public, max-age=31536000, immutable",
             "Cache-Control": "public, max-age=31536000, immutable",
             "Content-Length": String(obj.size),
-            "Content-Type": m.mime ?? obj.httpMetadata?.contentType ?? "application/octet-stream",
+            "Content-Security-Policy": "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'",
+            "Content-Type": mimeFor(m.r2_key),
             "X-Content-Type-Options": "nosniff",
           },
         });

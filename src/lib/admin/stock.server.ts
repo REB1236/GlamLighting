@@ -51,10 +51,20 @@ export async function moveStock(
 ) {
   const item = await first<{ id: number; qty: number; min_qty: number | null; label: string }>("SELECT id, qty, min_qty, label FROM stock_items WHERE id = ?", itemId);
   if (!item) throw new ProError("Article de stock introuvable.", "notfound");
-  const after = opts.absolute ? delta : item.qty + delta;
-  const change = after - item.qty;
-  if (change === 0 && !opts.absolute) return after;
-  await run("UPDATE stock_items SET qty = ?, updated_at = datetime('now') WHERE id = ?", after, itemId);
+  let after: number;
+  let before: number;
+  if (opts.absolute) {
+    before = item.qty;
+    after = delta;
+    await run("UPDATE stock_items SET qty = ?, updated_at = datetime('now') WHERE id = ?", after, itemId);
+  } else {
+    if (delta === 0) return item.qty;
+    // Added to what is in the database at that very moment: two sales at once cannot lose a movement.
+    const row = await first<{ qty: number }>("UPDATE stock_items SET qty = qty + ?, updated_at = datetime('now') WHERE id = ? RETURNING qty", delta, itemId);
+    after = row?.qty ?? item.qty + delta;
+    before = after - delta;
+  }
+  const change = after - before;
   await run(
     "INSERT INTO stock_moves (item_id, delta, qty_after, kind, unit_cost, ref_type, ref_id, note, user_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
     itemId,
@@ -68,7 +78,7 @@ export async function moveStock(
     opts.userId ?? null,
   );
   const threshold = item.min_qty ?? 0;
-  if (change < 0 && after <= threshold && item.qty > threshold && (await settingOn("auto_low_stock"))) {
+  if (change < 0 && after <= threshold && before > threshold && (await settingOn("auto_low_stock"))) {
     await notify(
       { admin: true },
       after <= 0 ? `Rupture : ${item.label}` : `Stock bas : ${item.label}`,

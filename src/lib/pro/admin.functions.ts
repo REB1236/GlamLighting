@@ -4,7 +4,7 @@ import { z } from "zod";
 import { sortList } from "../admin/sort-options";
 
 import { normText, productById, products } from "../catalog.server";
-import { assertSameOrigin, hashPassword, notify, requireAdmin, requireStaff } from "./auth.server";
+import { assertSameOrigin, audit, hashPassword, notify, requireAdmin, requireStaff } from "./auth.server";
 import { all, clean, first, nextNumber, ProError, run, storage } from "./db.server";
 import { publicPrice } from "./pricing.server";
 
@@ -142,8 +142,8 @@ export const setUserStatusFn = createServerFn({ method: "POST" })
     assertSameOrigin();
     const admin = await requireStaff("crm", "edit");
     if (data.userId === admin.id) throw new ProError("Vous ne pouvez pas modifier votre propre compte.");
-    const u = await first<{ id: number; company_id: number | null; status: string; role: string }>(
-      "SELECT id, company_id, status, role FROM users WHERE id = ?",
+    const u = await first<{ id: number; company_id: number | null; status: string; role: string; email: string }>(
+      "SELECT id, company_id, status, role, email FROM users WHERE id = ?",
       data.userId,
     );
     if (!u) throw new ProError("Utilisateur introuvable.", "notfound");
@@ -155,6 +155,7 @@ export const setUserStatusFn = createServerFn({ method: "POST" })
       data.userId,
     );
     if (data.status !== "active") await run("DELETE FROM sessions WHERE user_id = ?", data.userId);
+    if (u.status !== data.status) await audit(admin, "crm", "Compte : statut modifié", `${u.email} : ${u.status} → ${data.status}`);
     if (data.status === "active" && u.status !== "active")
       await notify({ user_id: u.id }, "Votre compte professionnel est validé", "Bienvenue dans l'espace pro GLAM lighting.", "/pro");
     return { ok: true };
@@ -189,8 +190,11 @@ export const updateCompanyFn = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     assertSameOrigin();
-    await requireStaff("crm", "edit");
-    const before = await first<{ tier: string; advisor_id: number | null }>("SELECT tier, advisor_id FROM companies WHERE id = ?", data.id);
+    const me = await requireStaff("crm", "edit");
+    const before = await first<{ name: string; tier: string; advisor_id: number | null; discount_pct: number | null; payment_terms: string | null }>(
+      "SELECT name, tier, advisor_id, discount_pct, payment_terms FROM companies WHERE id = ?",
+      data.id,
+    );
     if (!before) throw new ProError("Entreprise introuvable.", "notfound");
     await run(
       "UPDATE companies SET tier = ?, advisor_id = ?, discount_pct = ?, payment_terms = ?, terms_note = ?, admin_notes = ? WHERE id = ?",
@@ -202,6 +206,13 @@ export const updateCompanyFn = createServerFn({ method: "POST" })
       clean(data.admin_notes),
       data.id,
     );
+    const changes = [
+      before.tier !== data.tier ? `niveau ${before.tier} → ${data.tier}` : null,
+      (before.discount_pct ?? null) !== (data.discount_pct ?? null) ? `remise ${before.discount_pct ?? 0} % → ${data.discount_pct ?? 0} %` : null,
+      (before.payment_terms ?? null) !== clean(data.payment_terms) ? `conditions « ${before.payment_terms ?? "—"} » → « ${clean(data.payment_terms) ?? "—"} »` : null,
+      (before.advisor_id ?? null) !== (data.advisor_id ?? null) ? `conseiller #${before.advisor_id ?? "—"} → #${data.advisor_id ?? "—"}` : null,
+    ].filter(Boolean);
+    if (changes.length) await audit(me, "crm", "Compte pro : conditions modifiées", `${before.name} : ${changes.join(" ; ")}`);
     if (before.tier !== data.tier) {
       const t = await first<{ name: string }>("SELECT name FROM tiers WHERE slug = ?", data.tier);
       await notify({ company_id: data.id }, `Votre statut évolue : ${t?.name ?? data.tier}`, null, "/pro/conditions");

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 
 import { tokenFromRequest, userFromToken } from "@/lib/pro/auth.server";
 import { first, storage } from "@/lib/pro/db.server";
+import { fileHeaders } from "@/lib/file-types";
 import { isStaff } from "@/lib/pro/perms";
 
 export const Route = createFileRoute("/pro/api/fichier/$id")({
@@ -48,14 +49,8 @@ export const Route = createFileRoute("/pro/api/fichier/$id")({
             return new Response(null, { headers: { "Cache-Control": "private, no-store", Location: `${direct}?download=1` }, status: 302 });
           }
         }
-        const inline = /\.(pdf|jpe?g|png|webp)$/i.test(name);
         return new Response(obj.body as unknown as ReadableStream, {
-          headers: {
-            "Cache-Control": "private, max-age=300",
-            "Content-Disposition": `${inline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(name)}`,
-            "Content-Type": obj.httpMetadata?.contentType ?? "application/octet-stream",
-            "X-Content-Type-Options": "nosniff",
-          },
+          headers: fileHeaders(name, { "Cache-Control": "private, max-age=300" }),
         });
       },
     },

@@ -37,7 +37,7 @@ export const subscribeFn = createServerFn({ method: "POST" })
     if (!data.email) throw new ProError("Adresse e-mail invalide.");
     await run(
       `INSERT INTO newsletter_subscribers (email, source) VALUES (?, ?)
-       ON CONFLICT(email) DO UPDATE SET unsubscribed_at = NULL`,
+       ON CONFLICT(email) DO NOTHING`, // an address that unsubscribed stays unsubscribed: only the team can add it back
       data.email,
       data.source ?? null,
     );

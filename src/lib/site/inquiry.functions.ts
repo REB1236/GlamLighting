@@ -78,13 +78,15 @@ export const submitInquiryFn = createServerFn({ method: "POST" })
     if (data.message && (data.message.match(/https?:\/\//g) ?? []).length > 2) throw new ProError("Votre message contient trop de liens.");
 
     const ipHash = await sha256(`${clientIp()}|${today}`);
-    const recent = await first<{ hour: number; day: number }>(
-      `SELECT SUM(CASE WHEN created_at >= datetime('now','-1 hour') THEN 1 ELSE 0 END) AS hour, COUNT(*) AS day
-       FROM inquiries WHERE ip_hash = ? AND created_at >= datetime('now','-1 day')`,
-      ipHash,
-    );
-    if ((recent?.hour ?? 0) >= 5 || (recent?.day ?? 0) >= 15)
-      throw new ProError("Trop de demandes envoyées depuis cette connexion. Appelez-nous ou réessayez plus tard.");
+    const tooMany = "Trop de demandes envoyées depuis cette connexion. Appelez-nous ou réessayez plus tard.";
+    const countFrom = () =>
+      first<{ hour: number; day: number }>(
+        `SELECT SUM(CASE WHEN created_at >= datetime('now','-1 hour') THEN 1 ELSE 0 END) AS hour, COUNT(*) AS day
+         FROM inquiries WHERE ip_hash = ? AND created_at >= datetime('now','-1 day')`,
+        ipHash,
+      );
+    const before = await countFrom();
+    if ((before?.hour ?? 0) >= 5 || (before?.day ?? 0) >= 15) throw new ProError(tooMany);
 
     const phoneKey = data.phone ? digits(data.phone) : null;
     const email = data.email ? data.email.toLowerCase() : null;
@@ -106,6 +108,12 @@ export const submitInquiryFn = createServerFn({ method: "POST" })
       number, data.kind, data.name, data.phone ?? null, email, data.city ?? null, data.profile ?? null, product?.id ?? null, productLabel,
       data.variant ?? null, data.preferred_date ?? null, data.preferred_slot ?? null, data.message ?? null, data.source ?? null, ipHash,
     );
+    // Counted again once saved: requests sent all at once cannot slip past the limit together.
+    const after = await countFrom();
+    if ((after?.hour ?? 0) > 5 || (after?.day ?? 0) > 15) {
+      await run("UPDATE inquiries SET status = 'spam' WHERE id = ?", ins.id);
+      throw new ProError(tooMany);
+    }
 
     // CRM: the person's card (found by phone or e-mail, or created), with a follow-up to do.
     let contactId: number | null = null;
@@ -173,23 +181,32 @@ export const submitInquiryFn = createServerFn({ method: "POST" })
         text: `${lines.join("\n")}\n\nÀ traiter dans le back-office : https://glamlighting.ma/pro/admin/demandes-site`,
         to: [{ email: c.email || "contact@glamlighting.ma", name: "GLAM lighting" }],
       });
+      // The acknowledgement carries none of the words typed in the form (name, message, city…), and one address
+      // receives at most two a day: the form cannot be used to send someone else's text from the shop's address.
       let ack = false;
-      if (email)
+      const sentTo = email
+        ? await first<{ n: number }>("SELECT COUNT(*) AS n FROM inquiries WHERE email = ? AND ack_sent = 1 AND created_at >= datetime('now','-1 day')", email)
+        : null;
+      if (email && (sentTo?.n ?? 0) < 2)
         ack = await sendMail({
           subject: `GLAM lighting : nous avons bien reçu votre demande ${number}`,
           text: [
-            `Bonjour ${data.name},`,
+            "Bonjour,",
             "",
             data.kind === "rdv"
               ? "Nous avons bien reçu votre demande de rendez-vous au showroom. Un conseiller vous appelle pour la confirmer."
               : "Nous avons bien reçu votre demande. Un conseiller vous répond dans les meilleurs délais.",
             "",
-            ...lines.filter((l) => !String(l).startsWith("Nom")),
+            `${label} n° ${number}`,
+            productLabel ? `Produit : ${productLabel}` : null,
+            data.preferred_date ? `Date souhaitée : ${data.preferred_date}${data.preferred_slot ? `, ${SLOTS[data.preferred_slot]}` : ""}` : null,
             "",
             `GLAM lighting · ${c.address.replace(/\n/g, ", ")} · ${c.phone}`,
             "Vous recevez ce message parce que vous avez rempli un formulaire sur glamlighting.ma.",
-          ].join("\n"),
-          to: [{ email, name: data.name }],
+          ]
+            .filter((l) => l !== null)
+            .join("\n"),
+          to: [{ email }],
         });
       await run("UPDATE inquiries SET notify_sent = ?, ack_sent = ? WHERE id = ?", internal ? 1 : 0, ack ? 1 : 0, ins.id);
       return { ackSent: ack, duplicate: false, number };
