@@ -22,6 +22,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           { freq: "monthly", loc: "/categories", pr: "0.8" },
           ...brands.map((b) => ({ freq: "weekly", loc: `/marques/${b.slug}`, pr: "0.8" })),
           ...CATEGORIES.filter((c) => products.some((p) => c.types.includes(p.type))).map((c) => ({ freq: "weekly", loc: `/categories/${c.slug}`, pr: "0.7" })),
+          { freq: "monthly", loc: "/professionnels", pr: "0.8" },
           { freq: "monthly", loc: "/contact", pr: "0.7" },
           { freq: "yearly", loc: "/mentions-legales", pr: "0.2" },
           { freq: "yearly", loc: "/confidentialite", pr: "0.2" },

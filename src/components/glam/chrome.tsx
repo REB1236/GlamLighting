@@ -44,7 +44,7 @@ export function GlamHeader({ solid = false }: { solid?: boolean }) {
     ["/marques", "Marques"],
     ["/categories", "Catégories"],
     ["/journal", "Journal"],
-    ["/#architectes", "Architectes"],
+    ["/professionnels", "Professionnels"],
     ["/contact", "Showroom"],
     ["/pro", "Espace pro"],
   ];
@@ -147,6 +147,7 @@ export function GlamFooter() {
           <p className="glam-footer-title">GLAM lighting</p>
           <a href="/journal">Inspiration &amp; Journal</a>
           <a href="/contact">Contact et showroom</a>
+          <a href="/professionnels">Professionnels et architectes</a>
           <a href="/pro">Espace professionnel</a>
           <a href="/recherche">Rechercher une pièce</a>
           <a href="https://www.instagram.com/glamlightingmaroc/" rel="noreferrer" target="_blank">

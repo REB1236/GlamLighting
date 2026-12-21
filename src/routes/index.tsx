@@ -132,7 +132,7 @@ function Index() {
               Ouvrir un compte professionnel
             </a>
             <p className="glam-pros-login">
-              Déjà partenaire ? <a href="/pro/connexion">Accéder à l'espace pro</a>
+              <a href="/professionnels">Notre offre pour les professionnels</a> · Déjà partenaire ? <a href="/pro/connexion">Accéder à l'espace pro</a>
             </p>
             {c.prosCredit ? <p className="glam-credit">{c.prosCredit}</p> : null}
           </div>

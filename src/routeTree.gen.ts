@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ConfidentialiteRouteImport } from './routes/confidentialite'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as MentionsLegalesRouteImport } from './routes/mentions-legales'
+import { Route as ProfessionnelsRouteImport } from './routes/professionnels'
 import { Route as RechercheRouteImport } from './routes/recherche'
 import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
@@ -99,6 +100,9 @@ import { Route as ProEspaceAdminProduitsIndexRouteImport } from './routes/pro/_e
 import { Route as ProEspaceAdminProduitsIdRouteImport } from './routes/pro/_espace/admin/produits.$id'
 import { Route as ProEspaceAdminProjetsIndexRouteImport } from './routes/pro/_espace/admin/projets.index'
 import { Route as ProEspaceAdminProjetsIdRouteImport } from './routes/pro/_espace/admin/projets.$id'
+import { Route as ProEspaceAdminProspectionIndexRouteImport } from './routes/pro/_espace/admin/prospection.index'
+import { Route as ProEspaceAdminProspectionIdRouteImport } from './routes/pro/_espace/admin/prospection.$id'
+import { Route as ProEspaceAdminProspectionEquipeRouteImport } from './routes/pro/_espace/admin/prospection.equipe'
 import { Route as ProEspaceAdminStocksIndexRouteImport } from './routes/pro/_espace/admin/stocks.index'
 import { Route as ProEspaceAdminStocksIdRouteImport } from './routes/pro/_espace/admin/stocks.$id'
 import { Route as ProEspaceAdminVentesIndexRouteImport } from './routes/pro/_espace/admin/ventes.index'
@@ -122,6 +126,11 @@ const ContactRoute = ContactRouteImport.update({
 const MentionsLegalesRoute = MentionsLegalesRouteImport.update({
   id: '/mentions-legales',
   path: '/mentions-legales',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProfessionnelsRoute = ProfessionnelsRouteImport.update({
+  id: '/professionnels',
+  path: '/professionnels',
   getParentRoute: () => rootRouteImport,
 } as any)
 const RechercheRoute = RechercheRouteImport.update({
@@ -571,6 +580,24 @@ const ProEspaceAdminProjetsIdRoute = ProEspaceAdminProjetsIdRouteImport.update({
   path: '/projets/$id',
   getParentRoute: () => ProEspaceAdminRoute,
 } as any)
+const ProEspaceAdminProspectionIndexRoute =
+  ProEspaceAdminProspectionIndexRouteImport.update({
+    id: '/prospection/',
+    path: '/prospection/',
+    getParentRoute: () => ProEspaceAdminRoute,
+  } as any)
+const ProEspaceAdminProspectionIdRoute =
+  ProEspaceAdminProspectionIdRouteImport.update({
+    id: '/prospection/$id',
+    path: '/prospection/$id',
+    getParentRoute: () => ProEspaceAdminRoute,
+  } as any)
+const ProEspaceAdminProspectionEquipeRoute =
+  ProEspaceAdminProspectionEquipeRouteImport.update({
+    id: '/prospection/equipe',
+    path: '/prospection/equipe',
+    getParentRoute: () => ProEspaceAdminRoute,
+  } as any)
 const ProEspaceAdminStocksIndexRoute =
   ProEspaceAdminStocksIndexRouteImport.update({
     id: '/stocks/',
@@ -599,6 +626,7 @@ export interface FileRoutesByFullPath {
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/professionnels': typeof ProfessionnelsRoute
   '/recherche': typeof RechercheRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -678,6 +706,8 @@ export interface FileRoutesByFullPath {
   '/pro/admin/journal/$id': typeof ProEspaceAdminJournalIdRoute
   '/pro/admin/produits/$id': typeof ProEspaceAdminProduitsIdRoute
   '/pro/admin/projets/$id': typeof ProEspaceAdminProjetsIdRoute
+  '/pro/admin/prospection/$id': typeof ProEspaceAdminProspectionIdRoute
+  '/pro/admin/prospection/equipe': typeof ProEspaceAdminProspectionEquipeRoute
   '/pro/admin/stocks/$id': typeof ProEspaceAdminStocksIdRoute
   '/pro/admin/ventes/$id': typeof ProEspaceAdminVentesIdRoute
   '/pro/admin/achats/': typeof ProEspaceAdminAchatsIndexRoute
@@ -687,6 +717,7 @@ export interface FileRoutesByFullPath {
   '/pro/admin/journal/': typeof ProEspaceAdminJournalIndexRoute
   '/pro/admin/produits/': typeof ProEspaceAdminProduitsIndexRoute
   '/pro/admin/projets/': typeof ProEspaceAdminProjetsIndexRoute
+  '/pro/admin/prospection/': typeof ProEspaceAdminProspectionIndexRoute
   '/pro/admin/stocks/': typeof ProEspaceAdminStocksIndexRoute
   '/pro/admin/ventes/': typeof ProEspaceAdminVentesIndexRoute
 }
@@ -695,6 +726,7 @@ export interface FileRoutesByTo {
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/professionnels': typeof ProfessionnelsRoute
   '/recherche': typeof RechercheRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -772,6 +804,8 @@ export interface FileRoutesByTo {
   '/pro/admin/journal/$id': typeof ProEspaceAdminJournalIdRoute
   '/pro/admin/produits/$id': typeof ProEspaceAdminProduitsIdRoute
   '/pro/admin/projets/$id': typeof ProEspaceAdminProjetsIdRoute
+  '/pro/admin/prospection/$id': typeof ProEspaceAdminProspectionIdRoute
+  '/pro/admin/prospection/equipe': typeof ProEspaceAdminProspectionEquipeRoute
   '/pro/admin/stocks/$id': typeof ProEspaceAdminStocksIdRoute
   '/pro/admin/ventes/$id': typeof ProEspaceAdminVentesIdRoute
   '/pro/admin/achats': typeof ProEspaceAdminAchatsIndexRoute
@@ -781,6 +815,7 @@ export interface FileRoutesByTo {
   '/pro/admin/journal': typeof ProEspaceAdminJournalIndexRoute
   '/pro/admin/produits': typeof ProEspaceAdminProduitsIndexRoute
   '/pro/admin/projets': typeof ProEspaceAdminProjetsIndexRoute
+  '/pro/admin/prospection': typeof ProEspaceAdminProspectionIndexRoute
   '/pro/admin/stocks': typeof ProEspaceAdminStocksIndexRoute
   '/pro/admin/ventes': typeof ProEspaceAdminVentesIndexRoute
 }
@@ -790,6 +825,7 @@ export interface FileRoutesById {
   '/confidentialite': typeof ConfidentialiteRoute
   '/contact': typeof ContactRoute
   '/mentions-legales': typeof MentionsLegalesRoute
+  '/professionnels': typeof ProfessionnelsRoute
   '/recherche': typeof RechercheRoute
   '/robots.txt': typeof RobotsDottxtRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
@@ -869,6 +905,8 @@ export interface FileRoutesById {
   '/pro/_espace/admin/journal/$id': typeof ProEspaceAdminJournalIdRoute
   '/pro/_espace/admin/produits/$id': typeof ProEspaceAdminProduitsIdRoute
   '/pro/_espace/admin/projets/$id': typeof ProEspaceAdminProjetsIdRoute
+  '/pro/_espace/admin/prospection/$id': typeof ProEspaceAdminProspectionIdRoute
+  '/pro/_espace/admin/prospection/equipe': typeof ProEspaceAdminProspectionEquipeRoute
   '/pro/_espace/admin/stocks/$id': typeof ProEspaceAdminStocksIdRoute
   '/pro/_espace/admin/ventes/$id': typeof ProEspaceAdminVentesIdRoute
   '/pro/_espace/admin/achats/': typeof ProEspaceAdminAchatsIndexRoute
@@ -878,6 +916,7 @@ export interface FileRoutesById {
   '/pro/_espace/admin/journal/': typeof ProEspaceAdminJournalIndexRoute
   '/pro/_espace/admin/produits/': typeof ProEspaceAdminProduitsIndexRoute
   '/pro/_espace/admin/projets/': typeof ProEspaceAdminProjetsIndexRoute
+  '/pro/_espace/admin/prospection/': typeof ProEspaceAdminProspectionIndexRoute
   '/pro/_espace/admin/stocks/': typeof ProEspaceAdminStocksIndexRoute
   '/pro/_espace/admin/ventes/': typeof ProEspaceAdminVentesIndexRoute
 }
@@ -888,6 +927,7 @@ export interface FileRouteTypes {
     | '/confidentialite'
     | '/contact'
     | '/mentions-legales'
+    | '/professionnels'
     | '/recherche'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -967,6 +1007,8 @@ export interface FileRouteTypes {
     | '/pro/admin/journal/$id'
     | '/pro/admin/produits/$id'
     | '/pro/admin/projets/$id'
+    | '/pro/admin/prospection/$id'
+    | '/pro/admin/prospection/equipe'
     | '/pro/admin/stocks/$id'
     | '/pro/admin/ventes/$id'
     | '/pro/admin/achats/'
@@ -976,6 +1018,7 @@ export interface FileRouteTypes {
     | '/pro/admin/journal/'
     | '/pro/admin/produits/'
     | '/pro/admin/projets/'
+    | '/pro/admin/prospection/'
     | '/pro/admin/stocks/'
     | '/pro/admin/ventes/'
   fileRoutesByTo: FileRoutesByTo
@@ -984,6 +1027,7 @@ export interface FileRouteTypes {
     | '/confidentialite'
     | '/contact'
     | '/mentions-legales'
+    | '/professionnels'
     | '/recherche'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -1061,6 +1105,8 @@ export interface FileRouteTypes {
     | '/pro/admin/journal/$id'
     | '/pro/admin/produits/$id'
     | '/pro/admin/projets/$id'
+    | '/pro/admin/prospection/$id'
+    | '/pro/admin/prospection/equipe'
     | '/pro/admin/stocks/$id'
     | '/pro/admin/ventes/$id'
     | '/pro/admin/achats'
@@ -1070,6 +1116,7 @@ export interface FileRouteTypes {
     | '/pro/admin/journal'
     | '/pro/admin/produits'
     | '/pro/admin/projets'
+    | '/pro/admin/prospection'
     | '/pro/admin/stocks'
     | '/pro/admin/ventes'
   id:
@@ -1078,6 +1125,7 @@ export interface FileRouteTypes {
     | '/confidentialite'
     | '/contact'
     | '/mentions-legales'
+    | '/professionnels'
     | '/recherche'
     | '/robots.txt'
     | '/sitemap.xml'
@@ -1157,6 +1205,8 @@ export interface FileRouteTypes {
     | '/pro/_espace/admin/journal/$id'
     | '/pro/_espace/admin/produits/$id'
     | '/pro/_espace/admin/projets/$id'
+    | '/pro/_espace/admin/prospection/$id'
+    | '/pro/_espace/admin/prospection/equipe'
     | '/pro/_espace/admin/stocks/$id'
     | '/pro/_espace/admin/ventes/$id'
     | '/pro/_espace/admin/achats/'
@@ -1166,6 +1216,7 @@ export interface FileRouteTypes {
     | '/pro/_espace/admin/journal/'
     | '/pro/_espace/admin/produits/'
     | '/pro/_espace/admin/projets/'
+    | '/pro/_espace/admin/prospection/'
     | '/pro/_espace/admin/stocks/'
     | '/pro/_espace/admin/ventes/'
   fileRoutesById: FileRoutesById
@@ -1175,6 +1226,7 @@ export interface RootRouteChildren {
   ConfidentialiteRoute: typeof ConfidentialiteRoute
   ContactRoute: typeof ContactRoute
   MentionsLegalesRoute: typeof MentionsLegalesRoute
+  ProfessionnelsRoute: typeof ProfessionnelsRoute
   RechercheRoute: typeof RechercheRoute
   RobotsDottxtRoute: typeof RobotsDottxtRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
@@ -1231,6 +1283,13 @@ declare module '@tanstack/react-router' {
       path: '/mentions-legales'
       fullPath: '/mentions-legales'
       preLoaderRoute: typeof MentionsLegalesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/professionnels': {
+      id: '/professionnels'
+      path: '/professionnels'
+      fullPath: '/professionnels'
+      preLoaderRoute: typeof ProfessionnelsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/recherche': {
@@ -1835,6 +1894,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProEspaceAdminProjetsIdRouteImport
       parentRoute: typeof ProEspaceAdminRoute
     }
+    '/pro/_espace/admin/prospection/': {
+      id: '/pro/_espace/admin/prospection/'
+      path: '/prospection'
+      fullPath: '/pro/admin/prospection/'
+      preLoaderRoute: typeof ProEspaceAdminProspectionIndexRouteImport
+      parentRoute: typeof ProEspaceAdminRoute
+    }
+    '/pro/_espace/admin/prospection/$id': {
+      id: '/pro/_espace/admin/prospection/$id'
+      path: '/prospection/$id'
+      fullPath: '/pro/admin/prospection/$id'
+      preLoaderRoute: typeof ProEspaceAdminProspectionIdRouteImport
+      parentRoute: typeof ProEspaceAdminRoute
+    }
+    '/pro/_espace/admin/prospection/equipe': {
+      id: '/pro/_espace/admin/prospection/equipe'
+      path: '/prospection/equipe'
+      fullPath: '/pro/admin/prospection/equipe'
+      preLoaderRoute: typeof ProEspaceAdminProspectionEquipeRouteImport
+      parentRoute: typeof ProEspaceAdminRoute
+    }
     '/pro/_espace/admin/stocks/': {
       id: '/pro/_espace/admin/stocks/'
       path: '/stocks'
@@ -1903,6 +1983,8 @@ interface ProEspaceAdminRouteChildren {
   ProEspaceAdminJournalIdRoute: typeof ProEspaceAdminJournalIdRoute
   ProEspaceAdminProduitsIdRoute: typeof ProEspaceAdminProduitsIdRoute
   ProEspaceAdminProjetsIdRoute: typeof ProEspaceAdminProjetsIdRoute
+  ProEspaceAdminProspectionIdRoute: typeof ProEspaceAdminProspectionIdRoute
+  ProEspaceAdminProspectionEquipeRoute: typeof ProEspaceAdminProspectionEquipeRoute
   ProEspaceAdminStocksIdRoute: typeof ProEspaceAdminStocksIdRoute
   ProEspaceAdminVentesIdRoute: typeof ProEspaceAdminVentesIdRoute
   ProEspaceAdminAchatsIndexRoute: typeof ProEspaceAdminAchatsIndexRoute
@@ -1912,6 +1994,7 @@ interface ProEspaceAdminRouteChildren {
   ProEspaceAdminJournalIndexRoute: typeof ProEspaceAdminJournalIndexRoute
   ProEspaceAdminProduitsIndexRoute: typeof ProEspaceAdminProduitsIndexRoute
   ProEspaceAdminProjetsIndexRoute: typeof ProEspaceAdminProjetsIndexRoute
+  ProEspaceAdminProspectionIndexRoute: typeof ProEspaceAdminProspectionIndexRoute
   ProEspaceAdminStocksIndexRoute: typeof ProEspaceAdminStocksIndexRoute
   ProEspaceAdminVentesIndexRoute: typeof ProEspaceAdminVentesIndexRoute
 }
@@ -1953,6 +2036,8 @@ const ProEspaceAdminRouteChildren: ProEspaceAdminRouteChildren = {
   ProEspaceAdminJournalIdRoute: ProEspaceAdminJournalIdRoute,
   ProEspaceAdminProduitsIdRoute: ProEspaceAdminProduitsIdRoute,
   ProEspaceAdminProjetsIdRoute: ProEspaceAdminProjetsIdRoute,
+  ProEspaceAdminProspectionIdRoute: ProEspaceAdminProspectionIdRoute,
+  ProEspaceAdminProspectionEquipeRoute: ProEspaceAdminProspectionEquipeRoute,
   ProEspaceAdminStocksIdRoute: ProEspaceAdminStocksIdRoute,
   ProEspaceAdminVentesIdRoute: ProEspaceAdminVentesIdRoute,
   ProEspaceAdminAchatsIndexRoute: ProEspaceAdminAchatsIndexRoute,
@@ -1962,6 +2047,7 @@ const ProEspaceAdminRouteChildren: ProEspaceAdminRouteChildren = {
   ProEspaceAdminJournalIndexRoute: ProEspaceAdminJournalIndexRoute,
   ProEspaceAdminProduitsIndexRoute: ProEspaceAdminProduitsIndexRoute,
   ProEspaceAdminProjetsIndexRoute: ProEspaceAdminProjetsIndexRoute,
+  ProEspaceAdminProspectionIndexRoute: ProEspaceAdminProspectionIndexRoute,
   ProEspaceAdminStocksIndexRoute: ProEspaceAdminStocksIndexRoute,
   ProEspaceAdminVentesIndexRoute: ProEspaceAdminVentesIndexRoute,
 }
@@ -2019,6 +2105,7 @@ const rootRouteChildren: RootRouteChildren = {
   ConfidentialiteRoute: ConfidentialiteRoute,
   ContactRoute: ContactRoute,
   MentionsLegalesRoute: MentionsLegalesRoute,
+  ProfessionnelsRoute: ProfessionnelsRoute,
   RechercheRoute: RechercheRoute,
   RobotsDottxtRoute: RobotsDottxtRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,

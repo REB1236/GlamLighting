@@ -33,9 +33,11 @@ export function InquiryForm({
   product,
   variant,
   brand,
+  defaultProfile = "particulier",
   onDone,
 }: {
   kind: Kind;
+  defaultProfile?: keyof typeof PROFILES;
   product?: { id: number; label: string };
   variant?: string;
   brand?: string;
@@ -123,7 +125,7 @@ export function InquiryForm({
             },
           });
           if (r?.number) {
-            if (!r.duplicate) track("generate_lead", { form: kind, page_path: window.location.pathname, product: product?.label });
+            if (!r.duplicate) track("generate_lead", { form: kind, page_path: window.location.pathname, product: product?.label, profile: v("profile") ?? "particulier" });
             setDone({ ackSent: Boolean(r.ackSent), number: r.number });
           }
           else setError({ text: "Votre demande n'a pas pu être enregistrée. Réessayez ou appelez-nous." });
@@ -172,7 +174,7 @@ export function InquiryForm({
         </label>
         <label className="glam-field">
           <span>Vous êtes</span>
-          <select defaultValue="particulier" name="profile">
+          <select defaultValue={defaultProfile} name="profile">
             {Object.entries(PROFILES).map(([k, l]) => (
               <option key={k} value={k}>
                 {l}

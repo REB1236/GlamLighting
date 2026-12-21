@@ -25,6 +25,7 @@ export const CONTACT_SOURCES = {
   recommandation: "Recommandation",
   salon: "Salon ou événement",
   campagne: "Campagne",
+  prospection: "Prospection commerciale",
   autre: "Autre",
 } as const;
 

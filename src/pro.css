@@ -495,3 +495,21 @@ a.ax-kpi:hover { border-color: var(--g-laiton); }
 .pro-table[data-sortable] thead th[data-col]:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pro-table thead th[aria-sort="ascending"]::after { content: " ↑"; }
 .pro-table thead th[aria-sort="descending"]::after { content: " ↓"; }
+
+/* ---------- Prospection : fiche d'appel ---------- */
+.px-call { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-bottom: 1.25rem; }
+.px-call-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 3.4rem; padding: 0 1.6rem; background: var(--g-nuit); color: var(--g-on-nuit) !important; font-size: 1.05rem; letter-spacing: 0.04em; text-decoration: none; }
+.px-call-btn:hover { background: var(--g-laiton-texte); }
+.px-call-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+.px-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.45rem 1.25rem; margin: 0 0 1rem; }
+.px-facts dt { color: var(--g-muted); font-size: 0.68rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; padding-top: 0.2rem; }
+.px-facts dd { margin: 0; overflow-wrap: anywhere; }
+.px-step { margin: 1.4rem 0 0.5rem; font-size: 0.72rem; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--g-laiton-texte); }
+.px-say { margin: 0; padding: 0.9rem 1rem; border-left: 3px solid var(--g-laiton); background: var(--g-pierre, #f6f2eb); line-height: 1.6; }
+.px-points { margin: 0; padding-left: 1.2rem; line-height: 1.65; }
+.px-objection { border-bottom: 1px solid var(--g-line); padding: 0.6rem 0; }
+.px-objection summary { cursor: pointer; }
+.px-objection p { margin: 0.5rem 0 0.2rem; color: var(--g-muted); line-height: 1.6; }
+.px-outcomes { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.5rem; }
+.px-message { white-space: pre-wrap; margin: 0 0 1rem; padding: 1rem; border: 1px solid var(--g-line); background: var(--g-pierre, #f6f2eb); font: inherit; font-size: 0.9rem; line-height: 1.55; }
+@media (max-width: 40rem) { .px-call-btn { width: 100%; } .px-facts { grid-template-columns: 1fr; } }
