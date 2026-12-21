@@ -15,11 +15,11 @@ export const Route = createFileRoute("/sitemap.xml")({
     handlers: {
       GET: async () => {
         const origin = SITE;
-        const today = new Date().toISOString().split("T")[0];
         const urls: { loc: string; lastmod?: string; freq: string; pr: string }[] = [
           { freq: "weekly", loc: "/", pr: "1.0" },
           { freq: "weekly", loc: "/journal", pr: "0.9" },
           { freq: "monthly", loc: "/marques", pr: "0.8" },
+          { freq: "monthly", loc: "/categories", pr: "0.8" },
           ...brands.map((b) => ({ freq: "weekly", loc: `/marques/${b.slug}`, pr: "0.8" })),
           ...CATEGORIES.filter((c) => products.some((p) => c.types.includes(p.type))).map((c) => ({ freq: "weekly", loc: `/categories/${c.slug}`, pr: "0.7" })),
           { freq: "monthly", loc: "/contact", pr: "0.7" },
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
           ...urls.map(
             (u) =>
-              `  <url><loc>${esc(origin + u.loc)}</loc><lastmod>${u.lastmod ?? today}</lastmod><changefreq>${u.freq}</changefreq><priority>${u.pr}</priority></url>`,
+              `  <url><loc>${esc(origin + u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ""}<changefreq>${u.freq}</changefreq><priority>${u.pr}</priority></url>`,
           ),
           "</urlset>",
         ].join("\n");

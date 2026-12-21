@@ -20,11 +20,17 @@ export const Route = createFileRoute("/categories/$slug")({
   head: ({ loaderData: d, match }) => {
     if (!d) return {};
     const sp = match.search;
-    const variant = Boolean(sp.sort || (sp.page && sp.page > 1));
+    // Sorted variants are not indexed. Pages 2, 3… are indexed with their own address, so Google reaches every product.
+    const variant = Boolean(sp.sort);
     const brandName = d.brands.find((b) => b.slug === d.brand)?.name;
-    const path = `/categories/${d.category.slug}${d.brand ? `?marque=${d.brand}` : ""}`;
-    const title = brandName ? `${d.category.name} ${brandName} à Rabat | GLAM lighting` : `${d.category.name} à Rabat : ${d.total} modèles | GLAM lighting`;
-    const description = `${d.category.lead} ${d.total} pièces au showroom GLAM lighting, Agdal, Rabat.`;
+    const qs = new URLSearchParams();
+    if (d.brand) qs.set("marque", d.brand);
+    if (d.page > 1) qs.set("page", String(d.page));
+    const path = `/categories/${d.category.slug}${qs.size ? `?${qs}` : ""}`;
+    const pageSuffix = d.page > 1 ? ` (page ${d.page})` : "";
+    const baseTitle = brandName ? `${d.category.name} ${brandName} à Rabat` : `${d.category.name} à Rabat : ${d.total} modèles`;
+    const title = `${baseTitle}${pageSuffix} | GLAM lighting`;
+    const description = `${d.page > 1 ? `Page ${d.page} sur ${d.pages}. ` : ""}${d.category.lead} ${d.total} pièces au showroom GLAM lighting, Agdal, Rabat.`;
     return seo({
       description,
       image: d.items[0]?.img.src ?? null,
@@ -38,7 +44,7 @@ export const Route = createFileRoute("/categories/$slug")({
       ],
       noindex: variant,
       path,
-      title: title.length > 70 ? `${d.category.name} | GLAM lighting` : title,
+      title: title.length > 70 ? `${d.category.name}${pageSuffix} | GLAM lighting` : title,
     });
   },
   component: CategoryPage,

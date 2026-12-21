@@ -1,11 +1,9 @@
-// Old PrestaShop site (glamlighting.ma/fr/..., /ar/...): pages that have a counterpart (product, brand,
-// category, contact, legal) are redirected for good (301) so their Google credit moves to the new page.
-// Everything else (filters, sorting, cart, account, modules, old files, removed products) answers
-// 410 Gone, so Google drops it quickly instead of crawling it again.
+// Old PrestaShop site (glamlighting.ma/fr/..., /ar/...): every page that has a close counterpart is redirected
+// for good (301) so its Google credit and its visitors move to the new page. Old category, brand and store
+// listings go to the matching new listing whatever their page, sort or filter; a product no longer sold goes to
+// the category (or brand) it belonged to. Only what has no counterpart at all (cart, account, searches, modules,
+// old files) answers 410 Gone, so Google drops it quickly instead of crawling it again.
 export const GONE = "__gone__";
-
-/** Query parameters of the old shop's filtered, sorted or paginated listings. */
-const OLD_LISTING_PARAMS = ["q", "resultsPerPage", "order", "orderby", "orderway", "page", "n", "p", "selected_filters", "from-xhr"];
 
 /** Old PrestaShop file folders (images, modules, theme, uploads…); the new site serves files only from /assets/. */
 const OLD_FILES = /^\/(img|modules|themes|upload|download|cache|override|translations|mails|pdf|js|css|tools|classes|controllers|config|admin[^/]*|app|var|vendor)(\/|$)/;
@@ -28,7 +26,7 @@ const CATEGORY_WORDS: [RegExp, string][] = [
   [/lampadaire/, "lampadaires"],
   [/lampe|chevet|bureau|poser/, "lampes-de-table"],
   [/spot|encastr|rail|technique|architect/, "eclairage-architectural"],
-  [/ampoule/, "ampoules"],
+  [/ampoule|lede\d|lmled|gu10/, "ampoules"],
 ];
 
 function brandFrom(text: string) {
@@ -63,14 +61,24 @@ export async function legacyRedirect(url: URL): Promise<string | null> {
   if (product) {
     const { productById } = await import("./catalog.server");
     const found = productById(Number(product[1]));
-    return found ? `/produit/${found.slug}` : GONE;
+    if (found) return `/produit/${found.slug}`;
+    // A product no longer sold: its old address names its type and brand, so the visitor lands on similar pieces.
+    const words = p.replace(/^.*\/\d+-/, "");
+    const cat = CATEGORY_WORDS.find(([re]) => re.test(words));
+    if (cat) return `/categories/${cat[1]}`;
+    const brand = brandFrom(words);
+    return brand ? `/marques/${brand}` : GONE;
   }
 
   const rest = p.replace(/^\/(fr|ar|en)/, "");
-  // Old searches and filtered, sorted or paginated listings have no lasting value.
+  // Old searches and the account and cart pages have no counterpart.
   if (/^\/(recherche|search)/.test(rest) || url.searchParams.has("s") || url.searchParams.has("search_query")) return GONE;
-  if (OLD_LISTING_PARAMS.some((k) => url.searchParams.has(k))) return GONE;
+  if (/^\/(connexion|login|mon-compte|panier|cart|commande|order|identite|adresse|historique|password|mot-de-passe)/.test(rest)) return GONE;
   if (rest === "" || rest === "/") return "/";
+  // Old store pages ("magasins", "متاجر" in Arabic) → showroom address and hours.
+  if (/magasin|متاجر|stores?(\/|$)/.test(rest)) return "/contact";
+  if (/^\/(\d+-)?accueil\/?$|^\/content\/category\/\d+-accueil/.test(rest)) return "/";
+  if (/^\/\d+-nos-marques\/?$/.test(rest)) return "/marques";
   if (/^\/\d+-tous-les-produits\/?$/.test(rest)) return "/categories";
   if (/^\/(nous-contacter|contactez-nous|contact)/.test(rest)) return "/contact";
   if (/mentions-legales|conditions|cgv/.test(rest)) return "/mentions-legales";
@@ -81,8 +89,11 @@ export async function legacyRedirect(url: URL): Promise<string | null> {
   }
   const b = brandFrom(rest);
   if (b) return `/marques/${b}`;
-  const cat = CATEGORY_WORDS.find(([re]) => re.test(rest));
+  const cat = CATEGORY_WORDS.find(([re]) => re.test(rest)) ?? (/chandelier/.test(rest) ? [null, "suspensions"] : undefined);
   if (cat) return `/categories/${cat[1]}`;
-  // Cart, account, login, modules, old information pages…: gone.
+  // Other old category pages (indoor lighting, LED, styles such as crystal, vintage, modern, design, textile,
+  // connected, bathroom, best sellers, promotions…) have no single counterpart: the catalogue overview.
+  if (/^\/\d+-[a-z0-9-]+\/?$/.test(rest) || /^\/(best-sellers|meilleures-ventes|promotions|nouveaux-produits|prix-baisse)\/?$/.test(rest)) return "/categories";
+  // Modules, old information pages…: gone.
   return GONE;
 }

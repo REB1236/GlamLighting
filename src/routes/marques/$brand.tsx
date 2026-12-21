@@ -45,12 +45,20 @@ export const Route = createFileRoute("/marques/$brand")({
     const b = loaderData.brand;
     // Sorted, filtered or paginated variants: Google follows their links but does not index them.
     const sp = match.search;
-    const variant = Boolean(sp.sort || sp.style || sp.type || sp.q || sp.min || sp.max || (sp.page && sp.page > 1));
+    // Pages 2, 3… are indexed with their own address so Google reaches every product; filtered or sorted lists are not.
+    const variant = Boolean(sp.sort || sp.style || sp.type || sp.q || sp.min || sp.max);
     const u = loaderData.list?.u;
     const uName = loaderData.list?.uName;
-    const path = `/marques/${b.slug}${u ? `?u=${u}` : ""}`;
-    const title = loaderData.seo?.title && !u ? loaderData.seo.title : uName ? `${uName} ${b.name} à Rabat | GLAM lighting` : `${b.name} à Rabat | GLAM lighting`;
-    const description = loaderData.seo?.description && !u ? loaderData.seo.description : `${uName ? `${uName} ${b.name}. ` : ""}${b.intro}`;
+    const pg = !variant && loaderData.list && loaderData.list.page > 1 ? loaderData.list.page : 1;
+    const qs = new URLSearchParams();
+    if (u) qs.set("u", u);
+    if (pg > 1) qs.set("page", String(pg));
+    const path = `/marques/${b.slug}${qs.size ? `?${qs}` : ""}`;
+    const pageSuffix = pg > 1 ? ` (page ${pg})` : "";
+    const baseTitle = loaderData.seo?.title && !u ? loaderData.seo.title : uName ? `${uName} ${b.name} à Rabat | GLAM lighting` : `${b.name} à Rabat | GLAM lighting`;
+    const title = pg === 1 ? baseTitle : baseTitle.endsWith(" | GLAM lighting") ? `${baseTitle.slice(0, -16)}${pageSuffix} | GLAM lighting` : `${baseTitle}${pageSuffix}`;
+    const baseDescription = loaderData.seo?.description && !u ? loaderData.seo.description : `${uName ? `${uName} ${b.name}. ` : ""}${b.intro}`;
+    const description = pg > 1 ? `Page ${pg} sur ${loaderData.list?.pages}. ${baseDescription}` : baseDescription;
     return seo({
       description,
       image: b.hero ?? b.card ?? null,
