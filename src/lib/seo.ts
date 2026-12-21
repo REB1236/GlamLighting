@@ -91,6 +91,15 @@ export function organizationLd(c: { address: string; phone: string; email: strin
     legalName: "GLAM lighting SARL",
     logo: abs("/assets/glam/logo-on-nuit.png"),
     name: SITE_NAME,
+    // Showroom hours as given by the manager (Dec. 2026): Monday to Saturday, 9:30 to 19:00. Update here if they change.
+    openingHoursSpecification: [
+      {
+        "@type": "OpeningHoursSpecification",
+        closes: "19:00",
+        dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+        opens: "09:30",
+      },
+    ],
     sameAs: ["https://www.instagram.com/glamlightingmaroc/"],
     slogan: "Illuminate your life",
     telephone: c.phone ? `+212${c.phone.replace(/\D/g, "").replace(/^0/, "")}` : undefined,
