@@ -13,6 +13,7 @@ import { GlamFooter, GlamHeader } from "../components/glam/chrome";
 import { reportHiggsfieldError } from "../lib/higgsfield-error-reporting";
 import { siteChromeFn } from "../lib/catalog.functions";
 import { SITE_NAME } from "../lib/seo";
+import { GA_BOOTSTRAP } from "../lib/analytics";
 
 declare const __HF_DESIGN_INSPECTOR__: boolean;
 
@@ -108,6 +109,7 @@ function RootShell({ children }: { children: ReactNode }) {
           toggle, or a light mode. */}
       <head>
         <HeadContent />
+        <script dangerouslySetInnerHTML={{ __html: GA_BOOTSTRAP }} />
       </head>
       <body>
         <a className="skip-link" href="#contenu">Aller au contenu</a>

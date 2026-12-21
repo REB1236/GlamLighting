@@ -52,7 +52,7 @@ function Privacy() {
 
         <h2>Cookies et mesure d'audience</h2>
         <p>
-          Le site public n'utilise pas de cookie publicitaire. Un cookie de session est déposé uniquement lorsque vous vous connectez à l'espace professionnel. La lecture des articles du journal est comptée de façon anonyme, sans cookie.
+          Le site public n'utilise pas de cookie publicitaire. Il utilise Google Analytics 4 pour mesurer sa fréquentation (pages consultées, source de la visite, demandes envoyées, clics sur le téléphone, WhatsApp ou l'e-mail) : ce service dépose des cookies de mesure d'audience, et les données sont traitées par Google. Vous pouvez les refuser en bloquant les cookies dans votre navigateur ou avec le module de désactivation de Google Analytics. Un cookie de session est déposé uniquement lorsque vous vous connectez à l'espace professionnel, qui n'est pas mesuré. La lecture des articles du journal est en outre comptée de façon anonyme, sans cookie.
         </p>
 
         <h2>Vos droits</h2>

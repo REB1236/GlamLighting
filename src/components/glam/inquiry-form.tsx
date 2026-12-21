@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { PROFILES, SLOTS } from "@/lib/site/inquiry-options";
+import { track } from "@/lib/analytics";
 import { submitInquiryFn } from "@/lib/site/inquiry.functions";
 import { telHref, whatsappHref } from "@/lib/site/content";
 
@@ -121,7 +122,10 @@ export function InquiryForm({
               website: v("website"),
             },
           });
-          if (r?.number) setDone({ ackSent: Boolean(r.ackSent), number: r.number });
+          if (r?.number) {
+            if (!r.duplicate) track("generate_lead", { form: kind, page_path: window.location.pathname, product: product?.label });
+            setDone({ ackSent: Boolean(r.ackSent), number: r.number });
+          }
           else setError({ text: "Votre demande n'a pas pu être enregistrée. Réessayez ou appelez-nous." });
         } catch (err) {
           setError(errorMessage(err));

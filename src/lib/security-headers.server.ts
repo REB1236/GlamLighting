@@ -9,7 +9,7 @@ export function applySecurityHeaders(response: Response): Response {
   headers.set(
     "Content-Security-Policy",
     "default-src 'self'; " +
-      "script-src 'self' 'unsafe-inline'; " +
+      "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com; " +
       // Excel files are unzipped in a background worker created from a blob.
       "worker-src 'self' blob:; " +
       "style-src 'self' 'unsafe-inline'; " +
