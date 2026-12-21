@@ -5,15 +5,18 @@ import { GlamFooter, GlamHeader, ProductCard } from "@/components/glam/chrome";
 import { ScrollScrub } from "@/components/scroll-scrub/scroll-scrub";
 import { getHome } from "@/lib/catalog.functions";
 import { longDate, smallOf } from "@/lib/journal/types";
-import { DEFAULT_DESCRIPTION, organizationLd, seo, webPageLd, websiteLd } from "@/lib/seo";
+import { organizationLd, seo, webPageLd, websiteLd } from "@/lib/seo";
 import { telHref } from "@/lib/site/content";
 import { scenesFromContent, scrollScrubTheme } from "@/scroll-scrub-scenes";
 
 export const Route = createFileRoute("/")({
   loader: () => getHome(),
   head: ({ loaderData }) => {
-    const title = loaderData?.seo?.title || "GLAM lighting · Luminaires d'exception à Rabat";
-    const description = loaderData?.seo?.description || DEFAULT_DESCRIPTION;
+    // Opens with what people search for ("luminaire rabat", "luminaire rabat agdal"), validated by the manager in Dec. 2026.
+    const title = loaderData?.seo?.title || "Luminaires à Rabat, showroom à Agdal | GLAM lighting";
+    const description =
+      loaderData?.seo?.description ||
+      "Showroom de luminaires à Agdal, Rabat : suspensions, lustres, appliques et lampadaires Masiero, Slamp, Eglo… Ouvert du lundi au samedi, 9h30–19h.";
     const c = loaderData?.content;
     return seo({
       description,
