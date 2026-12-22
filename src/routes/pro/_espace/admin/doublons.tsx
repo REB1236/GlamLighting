@@ -5,6 +5,7 @@ import { z } from "zod";
 import { Kpi, mad } from "@/components/glam/admin-ui";
 import { fmtDate, Notice, PageHead, Pager, useAction } from "@/components/glam/pro-ui";
 import { kindLabel } from "@/components/glam/prospection-ui";
+import { linkGroupFn } from "@/lib/admin/company-link.functions";
 import { dismissGroupFn, duplicatesFn, mergeGroupFn, mergeSureFn, undoMergeFn } from "@/lib/admin/merge.functions";
 
 export const Route = createFileRoute("/pro/_espace/admin/doublons")({
@@ -178,9 +179,15 @@ function PossibleGroup({ g, manager }: { g: Group; manager: boolean }) {
   const [master, setMaster] = useState(g.master);
   const [picked, setPicked] = useState<number[]>(g.contacts.map((c) => c.id));
   const dups = picked.filter((i) => i !== master);
+  const companies = g.contacts.filter((c) => c.kind === "entreprise" || c.has_ice);
+  const people = g.contacts.filter((c) => !(c.kind === "entreprise" || c.has_ice) && c.company_contact_id === null);
+  const company = companies.length === 1 ? companies[0] : null;
   return (
     <div className="pro-panel" style={{ marginBottom: "1rem" }}>
-      <p className="pro-label">{g.reason}</p>
+      <p className="pro-label">
+        {g.reason}
+        {companies.length && people.length ? " · une société et une personne : rattachez la personne à sa société plutôt que de fusionner" : ""}
+      </p>
       {error ? <Notice tone="error">{error}</Notice> : null}
       <ul className="pro-list">
         {g.contacts.map((c) => (
@@ -214,6 +221,16 @@ function PossibleGroup({ g, manager }: { g: Group; manager: boolean }) {
           >
             Fusionner {dups.length + 1} fiches
           </button>
+          {company && people.length ? (
+            <button
+              className="pro-btn-line"
+              disabled={busy}
+              onClick={() => void act(() => linkGroupFn({ data: { companyId: company.id, personIds: people.map((p) => p.id) } }))}
+              type="button"
+            >
+              {people.length > 1 ? `Rattacher ces ${people.length} personnes` : `Rattacher ${who(people[0])}`} à la société {who(company)}
+            </button>
+          ) : null}
           <button
             className="pro-btn-line"
             disabled={busy}

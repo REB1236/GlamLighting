@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { assertSameOrigin, audit, requireStaff } from "../pro/auth.server";
 import { all, clean, first, ProError, run } from "../pro/db.server";
+import { linksOf } from "./company-link.server";
 import { CONTACT_KINDS, CONTACT_SOURCES, CONTACT_STATUS, keysOf, NOTE_KINDS } from "./options";
 
 const id = z.number().int().positive();
@@ -88,7 +89,7 @@ export const contactFn = createServerFn({ method: "GET" })
       "SELECT id, first_name || ' ' || last_name AS name FROM users WHERE role IN ('admin','vendeur') AND status = 'active' ORDER BY first_name",
     );
     const campaigns = await all<{ id: number; name: string }>("SELECT id, name FROM campaigns ORDER BY id DESC LIMIT 50");
-    if (!data.id) return { campaigns, contact: null, me: me.id, notes: [], sales: [], team };
+    if (!data.id) return { campaigns, contact: null, links: { company: null, companySales: [], people: [] }, me: me.id, notes: [], sales: [], team };
     const contact = await first<ContactRow & { tags: string | null; notes: string | null; campaign_id: number | null; created_at: string; merged_into: number | null }>(
       "SELECT c.*, NULL AS owner, NULL AS next_due, NULL AS sales_total FROM contacts c WHERE c.id = ?",
       data.id,
@@ -105,7 +106,7 @@ export const contactFn = createServerFn({ method: "GET" })
         data.id,
       ),
     ]);
-    return { campaigns, contact, me: me.id, notes, sales, team };
+    return { campaigns, contact, links: await linksOf(data.id), me: me.id, notes, sales, team };
   });
 
 const contactShape = z.object({

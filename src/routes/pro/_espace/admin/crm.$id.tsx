@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { mad, Options, ReadOnlyNote } from "@/components/glam/admin-ui";
+import { CompanyBlock } from "@/components/glam/company-block";
 import { Badge, fmtDate, formValues, Notice, PageHead, useAction, whatsappLink } from "@/components/glam/pro-ui";
 import { addContactNoteFn, contactFn, contactName, deleteContactFn, saveContactFn, setNoteDoneFn } from "@/lib/admin/crm.functions";
 import { CONTACT_KINDS, CONTACT_SOURCES, CONTACT_STATUS, NOTE_KINDS, SALE_STATUS } from "@/lib/admin/options";
@@ -258,6 +259,12 @@ function ContactPage() {
                 <p className="pro-muted">Aucun échange noté.</p>
               )}
             </section>
+            <CompanyBlock
+              contactId={c.id}
+              edit={edit}
+              links={d.links}
+              ownTotal={d.sales.filter((s) => s.status !== "annulee" && s.status !== "transfert").reduce((t, s) => t + s.total_ttc, 0)}
+            />
             <section className="pro-panel">
               <h2 className="pro-h2">Achats</h2>
               {d.sales.length ? (

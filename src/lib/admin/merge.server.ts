@@ -21,6 +21,8 @@ export interface DupContact {
   status: string;
   ext_id: string | null;
   created_at: string;
+  has_ice: number;
+  company_contact_id: number | null;
   sales_n: number;
   sales_total: number | null;
   last_sale: string | null;
@@ -63,6 +65,7 @@ const MAX_SHARED = 20;
 async function loadContacts() {
   return all<DupContact>(
     `SELECT c.id, c.kind, c.first_name, c.last_name, c.company, c.email, c.phone, c.mobile, c.city, c.status, c.ext_id, c.created_at,
+       (c.ice IS NOT NULL AND TRIM(c.ice) != '') AS has_ice, c.company_contact_id,
        COALESCE(s.n, 0) AS sales_n, s.total AS sales_total, s.last_at AS last_sale
      FROM contacts c LEFT JOIN (
        SELECT contact_id, COUNT(*) AS n, SUM(total_ttc) AS total, MAX(sold_at) AS last_at FROM sales
@@ -86,6 +89,11 @@ export interface DupGroup {
   key: string;
   reason: string;
   contacts: DupContact[];
+}
+
+/** A record that stands for a company: marked "entreprise" or carrying an ICE. */
+export function isCompany(c: { kind: string; has_ice: number }) {
+  return c.kind === "entreprise" || Boolean(c.has_ice);
 }
 
 /** Best record of a group: most purchases, then client, then most complete, then the oldest. */
@@ -159,6 +167,9 @@ export async function findDuplicates() {
   const possible: DupGroup[] = [];
   for (const [k, g] of shared) {
     if (g.length < 2 || new Set(g.map((c) => rootOf(c.id))).size < 2) continue;
+    // A person already attached to the company of the group: nothing left to decide.
+    const companies = new Set(g.filter(isCompany).map((c) => c.id));
+    if (companies.size && g.every((c) => companies.has(c.id) || (c.company_contact_id !== null && companies.has(c.company_contact_id)))) continue;
     const ids = g.map((c) => c.id).sort((a, b) => a - b);
     const key = `${k}#${ids.join(",")}`;
     if (dismissed.has(key)) continue;
