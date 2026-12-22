@@ -140,8 +140,8 @@ function CallCard() {
             <dl className="px-facts">
               {p.company && (p.first_name || p.last_name) ? (
                 <>
-                  <dt>Contact</dt>
-                  <dd>{[p.first_name, p.last_name].filter(Boolean).join(" ")}</dd>
+                  <dt>{p.company_contact_id ? "Société" : "Contact"}</dt>
+                  <dd>{p.company_contact_id ? p.company : [p.first_name, p.last_name].filter(Boolean).join(" ")}</dd>
                 </>
               ) : null}
               {p.city ? (

@@ -278,6 +278,8 @@ export async function mergeStatements(masterId: number, dupIds: number[], rule: 
       args: [...cols.map((c) => patch[c]), masterId],
       sql: `UPDATE contacts SET ${cols.map((c) => `${c} = ?`).join(", ")}, updated_at = datetime('now') WHERE id = ?`,
     });
+  // People attached to a merged company follow it to the master.
+  stmts.push({ args: [masterId, ...dupIds], sql: `UPDATE contacts SET company_contact_id = ? WHERE company_contact_id IN (${dm})` });
   stmts.push({ args: [masterId, ...dupIds], sql: `UPDATE contacts SET merged_into = ?, updated_at = datetime('now') WHERE id IN (${dm})` });
   return stmts;
 }

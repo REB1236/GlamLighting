@@ -180,7 +180,7 @@ function Recovery() {
                     )}
                     {r.company && (r.first_name || r.last_name) ? (
                       <span className="pro-list-meta" style={{ display: "block" }}>
-                        {[r.first_name, r.last_name].filter(Boolean).join(" ")}
+                        {r.company_contact_id ? `Société : ${r.company}` : [r.first_name, r.last_name].filter(Boolean).join(" ")}
                       </span>
                     ) : null}
                   </td>

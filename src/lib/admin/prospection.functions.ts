@@ -80,11 +80,16 @@ export interface QueueItem {
   owner_id: number | null;
   seq_step: number;
   source_label: string | null;
+  company_contact_id: number | null;
 }
 
 const QUEUE_SELECT = `SELECT p.contact_id, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city,
-  p.stage, p.priority, p.next_call_at, p.attempts, p.last_outcome, p.last_call_at, p.why, p.owner_id, p.seq_step, p.source_label
+  p.stage, p.priority, p.next_call_at, p.attempts, p.last_outcome, p.last_call_at, p.why, p.owner_id, p.seq_step, p.source_label, c.company_contact_id
   FROM prospects p JOIN contacts c ON c.id = p.contact_id`;
+
+/** A record, its company and the people attached to it: one client (three ? bound to the same id). */
+const CLIENT_OF = `(SELECT y.id FROM contacts y WHERE y.merged_into IS NULL AND (y.id = ? OR y.company_contact_id = ?
+  OR y.id = (SELECT z.company_contact_id FROM contacts z WHERE z.id = ?)))`;
 
 /* ---------- the rep's day ---------- */
 
@@ -159,7 +164,7 @@ export const prospectFn = createServerFn({ method: "GET" })
         owner_email: string | null;
       }
     >(
-      `SELECT p.*, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city, c.notes,
+      `SELECT p.*, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city, c.notes, c.company_contact_id,
               u.first_name || ' ' || u.last_name AS owner, u.phone AS owner_phone, u.email AS owner_email
        FROM prospects p JOIN contacts c ON c.id = p.contact_id LEFT JOIN users u ON u.id = p.owner_id WHERE p.contact_id = ?`,
       data.id,
@@ -179,20 +184,20 @@ export const prospectFn = createServerFn({ method: "GET" })
       // What this contact already bought from GLAM (ERP sales linked to the contact).
       first<{ n: number; total: number | null; first_at: string | null; last_at: string | null }>(
         `SELECT COUNT(*) AS n, SUM(total_ttc) AS total, MIN(sold_at) AS first_at, MAX(sold_at) AS last_at
-         FROM sales WHERE contact_id = ? AND status NOT IN ('annulee','transfert')`,
-        data.id,
+         FROM sales WHERE contact_id IN ${CLIENT_OF} AND status NOT IN ('annulee','transfert')`,
+        data.id, data.id, data.id,
       ),
       all<{ id: number; number: string; sold_at: string; total_ttc: number; items: string | null }>(
         `SELECT s.id, s.number, s.sold_at, s.total_ttc,
            (SELECT group_concat(l.label, ' · ') FROM (SELECT label FROM sale_lines WHERE sale_id = s.id ORDER BY unit_price * qty DESC LIMIT 3) l) AS items
-         FROM sales s WHERE s.contact_id = ? AND s.status NOT IN ('annulee','transfert') ORDER BY s.sold_at DESC LIMIT 6`,
-        data.id,
+         FROM sales s WHERE s.contact_id IN ${CLIENT_OF} AND s.status NOT IN ('annulee','transfert') ORDER BY s.sold_at DESC LIMIT 6`,
+        data.id, data.id, data.id,
       ),
       all<{ brand: string; total: number }>(
         `SELECT l.brand, SUM(l.unit_price * l.qty) AS total FROM sale_lines l JOIN sales s ON s.id = l.sale_id
-         WHERE s.contact_id = ? AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
+         WHERE s.contact_id IN ${CLIENT_OF} AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
          GROUP BY l.brand ORDER BY total DESC LIMIT 5`,
-        data.id,
+        data.id, data.id, data.id,
       ),
     ]);
     const seg = segmentOf(p.kind);
@@ -704,6 +709,8 @@ export const distributeProspectsFn = createServerFn({ method: "POST" })
 
 export interface DormantRow {
   id: number;
+  g: number;
+  company_contact_id: number | null;
   kind: string;
   first_name: string | null;
   last_name: string | null;
@@ -724,18 +731,39 @@ export interface DormantRow {
 }
 
 /** Professional contacts marked as clients, or with purchases, and nothing bought for 12 months. */
+const realMail = (a: string) => `(${a}.email IS NOT NULL AND ${a}.email NOT LIKE '%@%monlum%')`;
+
+/** The records that make one client: a company and the people attached to it (or a record alone). */
+const MEMBERS = (g: string) => `(SELECT y.id FROM contacts y WHERE y.merged_into IS NULL AND (y.id = ${g} OR y.company_contact_id = ${g}))`;
+
+/**
+ * Professional clients with nothing bought for 12 months. A person attached to their company counts once:
+ * one row, on the person, with the purchases made in both names.
+ */
 const DORMANT = `WITH b AS (
     SELECT contact_id, COUNT(*) AS n, SUM(total_ttc) AS total, MIN(sold_at) AS first_at, MAX(sold_at) AS last_at
     FROM sales WHERE contact_id IS NOT NULL AND status NOT IN ('annulee','transfert') GROUP BY contact_id
+  ), grp AS (
+    SELECT COALESCE(c.company_contact_id, c.id) AS g, SUM(COALESCE(b.n, 0)) AS n, SUM(COALESCE(b.total, 0)) AS total,
+      MIN(b.first_at) AS first_at, MAX(b.last_at) AS last_at,
+      MIN(CASE WHEN c.company_contact_id IS NOT NULL THEN c.id END) AS rep,
+      MAX(CASE WHEN c.kind != 'particulier' THEN 1 ELSE 0 END) AS pro,
+      MAX(CASE WHEN c.status = 'client' THEN 1 ELSE 0 END) AS is_client
+    FROM contacts c LEFT JOIN b ON b.contact_id = c.id WHERE c.merged_into IS NULL GROUP BY 1
   ), d AS (
-    SELECT c.id, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile,
-      CASE WHEN ${REAL_EMAIL} THEN c.email END AS email, c.city,
-      COALESCE(b.n, 0) AS n, COALESCE(b.total, 0) AS total, b.first_at, b.last_at
-    FROM contacts c LEFT JOIN b ON b.contact_id = c.id
-    WHERE c.merged_into IS NULL AND c.kind != 'particulier' AND c.status != 'inactif' AND (c.status = 'client' OR b.n > 0)
-      AND (b.last_at IS NULL OR b.last_at < date('now', '-12 months'))
-      AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
+    SELECT r.id, grp.g, CASE WHEN r.kind = 'particulier' THEN co.kind ELSE r.kind END AS kind, r.first_name, r.last_name,
+      CASE WHEN grp.rep IS NOT NULL THEN COALESCE(NULLIF(TRIM(COALESCE(co.first_name,'') || ' ' || COALESCE(co.last_name,'')), ''), co.company) ELSE r.company END AS company,
+      COALESCE(r.phone, co.phone) AS phone, COALESCE(r.mobile, co.mobile) AS mobile,
+      CASE WHEN ${realMail("r")} THEN r.email WHEN ${realMail("co")} THEN co.email END AS email, COALESCE(r.city, co.city) AS city,
+      grp.n, grp.total, grp.first_at, grp.last_at, CASE WHEN grp.rep IS NOT NULL THEN co.id END AS company_contact_id
+    FROM grp JOIN contacts r ON r.id = COALESCE(grp.rep, grp.g) JOIN contacts co ON co.id = grp.g
+    WHERE grp.pro = 1 AND r.status != 'inactif' AND co.status != 'inactif' AND (grp.is_client = 1 OR grp.n > 0)
+      AND (grp.last_at IS NULL OR grp.last_at < date('now', '-12 months'))
+      AND (COALESCE(r.phone, co.phone, r.mobile, co.mobile) IS NOT NULL OR ${realMail("r")} OR ${realMail("co")})
   )`;
+
+/** The queue entry of a client: on the person first, else on another record of the same client. */
+const CLIENT_PROSPECT = `COALESCE((SELECT x.contact_id FROM prospects x WHERE x.contact_id = d.id), (SELECT x.contact_id FROM prospects x WHERE x.contact_id IN ${MEMBERS("d.g")} LIMIT 1))`;
 
 export const recoveryListFn = createServerFn({ method: "GET" })
   .validator(
@@ -757,12 +785,12 @@ export const recoveryListFn = createServerFn({ method: "GET" })
       AND (? = 'tous' OR (? = 'libres' AND p.contact_id IS NULL) OR (? = 'file' AND p.contact_id IS NOT NULL))
       AND (? IS NULL OR lower(COALESCE(d.company,'') || ' ' || COALESCE(d.first_name,'') || ' ' || COALESCE(d.last_name,'') || ' ' || COALESCE(d.phone,'') || ' ' || COALESCE(d.mobile,'')) LIKE ?)`;
     const args = [data.kind ?? null, data.kind ?? null, state, state, state, like, like];
-    const from = `FROM d LEFT JOIN prospects p ON p.contact_id = d.id LEFT JOIN users u ON u.id = p.owner_id`;
+    const from = `FROM d LEFT JOIN prospects p ON p.contact_id = ${CLIENT_PROSPECT} LEFT JOIN users u ON u.id = p.owner_id`;
     const [rows, total, kpi, back, people] = await Promise.all([
       all<DormantRow>(
         `${DORMANT} SELECT d.*, p.stage, u.first_name || ' ' || u.last_name AS owner, p.last_call_at, p.do_not_contact,
            (SELECT group_concat(brand, ', ') FROM (SELECT l.brand FROM sale_lines l JOIN sales s ON s.id = l.sale_id
-              WHERE s.contact_id = d.id AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
+              WHERE s.contact_id IN ${MEMBERS("d.g")} AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
               GROUP BY l.brand ORDER BY SUM(l.unit_price * l.qty) DESC LIMIT 3)) AS brands
          ${from} ${where} ORDER BY d.total DESC, d.last_at DESC LIMIT ? OFFSET ?`,
         ...args,
@@ -775,13 +803,16 @@ export const recoveryListFn = createServerFn({ method: "GET" })
            SUM(CASE WHEN p.contact_id IS NOT NULL THEN 1 ELSE 0 END) AS queued,
            SUM(CASE WHEN p.last_call_at IS NOT NULL THEN 1 ELSE 0 END) AS called,
            SUM(CASE WHEN p.stage = 'rdv' THEN 1 ELSE 0 END) AS rdv
-         FROM d LEFT JOIN prospects p ON p.contact_id = d.id`,
+         FROM d LEFT JOIN prospects p ON p.contact_id = ${CLIENT_PROSPECT}`,
       ),
       // Sales made by clients put back in the queue, after the day they were added: the revenue recovered.
       first<{ n: number; clients: number; value: number }>(
-        `SELECT COUNT(*) AS n, COUNT(DISTINCT s.contact_id) AS clients, SUM(s.total_ttc) AS value
-         FROM sales s JOIN prospects p ON p.contact_id = s.contact_id
-         WHERE p.source_label = ? AND s.status NOT IN ('annulee','transfert') AND s.sold_at >= date(p.created_at)`,
+        `SELECT COUNT(*) AS n, COUNT(DISTINCT pc) AS clients, SUM(total_ttc) AS value FROM (
+           SELECT DISTINCT s.id, s.total_ttc, p.contact_id AS pc FROM prospects p
+           JOIN contacts y ON y.merged_into IS NULL AND (y.id = p.contact_id OR y.company_contact_id = p.contact_id
+             OR y.id = (SELECT z.company_contact_id FROM contacts z WHERE z.id = p.contact_id))
+           JOIN sales s ON s.contact_id = y.id
+           WHERE p.source_label = ? AND s.status NOT IN ('annulee','transfert') AND s.sold_at >= date(p.created_at))`,
         RECOVERY_SOURCE,
       ),
       team(),
@@ -823,14 +854,16 @@ export const recoveryAddFn = createServerFn({ method: "POST" })
     const marks = data.ids.map(() => "?").join(",");
     const rows = await all<DormantRow>(
       `${DORMANT} SELECT d.*, NULL AS stage, NULL AS owner, NULL AS last_call_at, NULL AS do_not_contact,
+         (SELECT x.contact_id FROM prospects x WHERE x.contact_id IN ${MEMBERS("d.g")} AND x.contact_id != d.id LIMIT 1) AS other_queue,
          (SELECT group_concat(brand, ', ') FROM (SELECT l.brand FROM sale_lines l JOIN sales s ON s.id = l.sale_id
-            WHERE s.contact_id = d.id AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
+            WHERE s.contact_id IN ${MEMBERS("d.g")} AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
             GROUP BY l.brand ORDER BY SUM(l.unit_price * l.qty) DESC LIMIT 3)) AS brands
        FROM d WHERE d.id IN (${marks}) ORDER BY d.total DESC`,
       ...data.ids,
     );
     const open = OPEN_STAGES.map((s) => `'${s}'`).join(",");
-    const stmts = rows.flatMap((r, i) => {
+    const todo = (rows as (DormantRow & { other_queue: number | null })[]).filter((r) => !r.other_queue);
+    const stmts = todo.flatMap((r, i) => {
       const owner = data.ownerIds[i % data.ownerIds.length];
       const why = r.n
         ? `Client pro : ${r.n > 1 ? `${r.n} achats pour ${mad(r.total)} TTC, du ${frDate(r.first_at)} au ${frDate(r.last_at)}` : `1 achat de ${mad(r.total)} TTC le ${frDate(r.last_at)}`}.${r.brands ? ` Marques : ${r.brands}.` : ""} Plus rien depuis.`
@@ -851,6 +884,6 @@ export const recoveryAddFn = createServerFn({ method: "POST" })
       ];
     });
     for (let i = 0; i < stmts.length; i += 200) await batch(stmts.slice(i, i + 200));
-    await audit(me, "crm", "Clients pros dormants mis en relance", `${rows.length} client(s)`);
-    return { added: rows.length, ignored: data.ids.length - rows.length };
+    await audit(me, "crm", "Clients pros dormants mis en relance", `${todo.length} client(s)`);
+    return { added: todo.length, ignored: data.ids.length - todo.length };
   });

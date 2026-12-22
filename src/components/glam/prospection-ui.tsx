@@ -41,8 +41,10 @@ export function stepLabel(p: { stage: string; seq_step?: number | null; next_cal
   return d ? `Relance J${d}` : null;
 }
 
-export function prospectName(p: { company: string | null; first_name: string | null; last_name: string | null }) {
-  return p.company || [p.first_name, p.last_name].filter(Boolean).join(" ") || "Sans nom";
+/** A person attached to their company is called by their own name; otherwise the company (cabinet, hotel…) comes first. */
+export function prospectName(p: { company: string | null; first_name: string | null; last_name: string | null; company_contact_id?: number | null }) {
+  const person = [p.first_name, p.last_name].filter(Boolean).join(" ");
+  return (p.company_contact_id && person) || p.company || person || "Sans nom";
 }
 
 export function kindLabel(k: string) {
@@ -74,7 +76,7 @@ export function QueueList({ items, today, empty }: { items: QueueItem[]; today: 
               <span className="pro-list-meta">
                 {kindLabel(p.kind)}
                 {p.city ? ` · ${p.city}` : ""}
-                {p.company && p.first_name ? ` · ${[p.first_name, p.last_name].filter(Boolean).join(" ")}` : ""}
+                {p.company && p.first_name ? ` · ${p.company_contact_id ? p.company : [p.first_name, p.last_name].filter(Boolean).join(" ")}` : ""}
               </span>
               <span className="pro-list-meta">
                 {p.source_label === RECOVERY_SOURCE ? "Client à relancer · " : ""}
