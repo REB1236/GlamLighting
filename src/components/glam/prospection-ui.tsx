@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { fmtDate, whatsappLink } from "@/components/glam/pro-ui";
 import { CONTACT_KINDS } from "@/lib/admin/options";
 import type { QueueItem } from "@/lib/admin/prospection.functions";
-import { CALL_OUTCOMES, PROSPECT_STAGES } from "@/lib/admin/prospection-options";
+import { CALL_OUTCOMES, FOLLOWUP_DAYS, PROSPECT_STAGES, RECOVERY_SOURCE, SEQUENCE_STAGES } from "@/lib/admin/prospection-options";
 
 /** 06 12 34 56 78 → tel:+212612345678 */
 export function telLink(p: string | null | undefined) {
@@ -20,6 +20,25 @@ export function waLink(p: string | null | undefined, text?: string) {
   const n = d.startsWith("212") ? d : d.startsWith("0") ? `212${d.slice(1)}` : d;
   if (!/^212[67]\d{8}$/.test(n)) return null;
   return whatsappLink(n, text);
+}
+
+/** Number to dial: the main phone, else the mobile. */
+export function dialNumber(p: { phone: string | null; mobile?: string | null }) {
+  return p.phone || p.mobile || null;
+}
+
+/** WhatsApp number: the mobile column first, else the main phone when it is a mobile. */
+export function whatsappNumber(p: { phone: string | null; mobile?: string | null }) {
+  if (waLink(p.mobile)) return p.mobile ?? null;
+  if (waLink(p.phone)) return p.phone;
+  return null;
+}
+
+/** "Relance J7" when the prospect is in the follow-up sequence. */
+export function stepLabel(p: { stage: string; seq_step?: number | null; next_call_at?: string | null }) {
+  if (!(SEQUENCE_STAGES as readonly string[]).includes(p.stage) || !p.next_call_at) return null;
+  const d = FOLLOWUP_DAYS[p.seq_step ?? 0];
+  return d ? `Relance J${d}` : null;
 }
 
 export function prospectName(p: { company: string | null; first_name: string | null; last_name: string | null }) {
@@ -43,7 +62,8 @@ export function QueueList({ items, today, empty }: { items: QueueItem[]; today: 
   return (
     <ul className="pro-list">
       {items.map((p) => {
-        const tel = telLink(p.phone);
+        const tel = telLink(dialNumber(p));
+        const step = stepLabel(p);
         const late = p.next_call_at && p.next_call_at < today;
         return (
           <li key={p.contact_id}>
@@ -57,7 +77,8 @@ export function QueueList({ items, today, empty }: { items: QueueItem[]; today: 
                 {p.company && p.first_name ? ` · ${[p.first_name, p.last_name].filter(Boolean).join(" ")}` : ""}
               </span>
               <span className="pro-list-meta">
-                {stageLabel(p.stage)}
+                {p.source_label === RECOVERY_SOURCE ? "Client à relancer · " : ""}
+                {step ?? stageLabel(p.stage)}
                 {p.attempts ? ` · ${p.attempts} appel(s) sans réponse` : ""}
                 {p.last_outcome ? ` · dernier appel : ${outcomeLabel(p.last_outcome)}` : ""}
                 {p.next_call_at ? (

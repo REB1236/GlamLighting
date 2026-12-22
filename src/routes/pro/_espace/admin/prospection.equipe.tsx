@@ -45,6 +45,9 @@ function Team() {
         <Link className="pro-btn-line" to="/pro/admin/prospection">
           Mes appels du jour
         </Link>
+        <Link className="pro-btn" to="/pro/admin/prospection/recovery">
+          Clients pros à relancer
+        </Link>
       </PageHead>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {msg ? <Notice tone="ok">{msg}</Notice> : null}

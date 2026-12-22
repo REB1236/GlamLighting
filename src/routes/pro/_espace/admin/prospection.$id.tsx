@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 
+import { mad } from "@/components/glam/admin-ui";
 import { Badge, fmtDate, Notice, PageHead, useAction } from "@/components/glam/pro-ui";
-import { kindLabel, outcomeLabel, prospectName, stageLabel, telLink, waLink } from "@/components/glam/prospection-ui";
+import { kindLabel, outcomeLabel, prospectName, stageLabel, stepLabel, telLink, waLink, whatsappNumber } from "@/components/glam/prospection-ui";
 import { logCallFn, prospectFn, prospectionQueueFn, saveProspectFn, sendFollowupFn } from "@/lib/admin/prospection.functions";
 import { CALL_OUTCOMES, CHANNELS, PROSPECT_STAGES } from "@/lib/admin/prospection-options";
 import { can } from "@/lib/pro/perms";
@@ -14,6 +15,21 @@ export const Route = createFileRoute("/pro/_espace/admin/prospection/$id")({
 });
 
 type Outcome = keyof typeof CALL_OUTCOMES;
+
+/** Outcomes that start the J2 → J30 follow-up sequence. */
+const STARTS_SEQ: Outcome[] = ["interesse", "catalogue_demande", "devis_demande"];
+/** Outcomes after which a message is sent to the prospect. */
+const SEND_AFTER: Outcome[] = [...STARTS_SEQ, "rdv", "rappeler"];
+/** Outcomes where the rep may note a new mobile or e-mail. */
+const ASK_CONTACT: Outcome[] = [...STARTS_SEQ, "rdv", "rappeler", "mauvais_interlocuteur"];
+const DEFAULT_DAYS: Partial<Record<Outcome, number>> = {
+  catalogue_demande: 2,
+  deja_equipe: 180,
+  devis_demande: 2,
+  interesse: 2,
+  mauvais_interlocuteur: 1,
+  rappeler: 2,
+};
 
 function plusDays(n: number) {
   const d = new Date();
@@ -31,25 +47,35 @@ function CallCard() {
   const { act, busy, error } = useAction();
   const p = d.prospect;
   const s = d.script;
-  const tel = telLink(p.phone);
+  const tel = telLink(p.phone || p.mobile);
+  const telMobile = p.phone && p.mobile && p.mobile.replace(/\D/g, "") !== p.phone.replace(/\D/g, "") ? telLink(p.mobile) : null;
+  const realEmail = p.email && !/@.*monlum/i.test(p.email) ? p.email : null;
+  const step = stepLabel(p);
+  const buys = d.purchases;
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [mobile, setMobile] = useState("");
   const [email, setEmail] = useState("");
   const [logged, setLogged] = useState<Outcome | null>(null);
-  const mobileKnown = Boolean(waLink(p.phone));
-  const suggested: keyof typeof CHANNELS = s.channel === "whatsapp" && !mobileKnown ? (p.email ? "email" : "appel") : s.channel;
+  const waNumber = whatsappNumber(p);
+  const mobileKnown = Boolean(waNumber);
+  const suggested: keyof typeof CHANNELS = s.channel === "whatsapp" && !mobileKnown ? (realEmail ? "email" : "appel") : s.channel;
   const [channel, setChannel] = useState<keyof typeof CHANNELS>((p.channel as keyof typeof CHANNELS) || suggested);
-  const [subject, setSubject] = useState(s.emailSubject);
-  const [body, setBody] = useState(s.emailBody);
+  const [subject, setSubject] = useState(d.relance ? d.relance.emailSubject : s.emailSubject);
+  const [body, setBody] = useState(d.relance ? d.relance.emailBody : s.emailBody);
   const [sent, setSent] = useState<string | null>(null);
-  const needsDate = outcome === "rdv" || outcome === "rappeler" || outcome === "interesse";
+  const needsDate = outcome !== null && (outcome === "rdv" || outcome in DEFAULT_DAYS);
 
   async function save() {
     if (!outcome) return;
     const r = await act(() => logCallFn({ data: { contactId: p.contact_id, date: date || null, email, mobile, note, outcome } }));
     if (r) {
+      // A new sequence starts with the presentation message (J0), not the pending reminder.
+      if (STARTS_SEQ.includes(outcome)) {
+        setSubject(s.emailSubject);
+        setBody(s.emailBody);
+      }
       setLogged(outcome);
       setOutcome(null);
       setNote("");
@@ -69,8 +95,11 @@ function CallCard() {
     else await navigate({ to: "/pro/admin/prospection" });
   }
 
-  const wa = waLink(p.phone, s.whatsapp);
-  const followUp = logged && ["interesse", "rdv", "rappeler"].includes(logged);
+  // Before any result: the reminder of the sequence (J2…J30) if one is due. After a positive call: the presentation.
+  const useRelance = Boolean(d.relance) && !logged;
+  const waText = useRelance && d.relance ? d.relance.whatsapp : s.whatsapp;
+  const wa = waLink(waNumber, waText);
+  const followUp = (logged && SEND_AFTER.includes(logged)) || useRelance;
 
   return (
     <>
@@ -88,14 +117,22 @@ function CallCard() {
           <section className="pro-panel">
             <div className="px-call">
               {tel && !p.do_not_contact ? (
-                <a className="px-call-btn" href={tel}>
-                  Appeler · {p.phone}
-                </a>
+                <>
+                  <a className="px-call-btn" href={tel}>
+                    Appeler · {p.phone || p.mobile}
+                  </a>
+                  {telMobile ? (
+                    <a className="pro-btn-line" href={telMobile}>
+                      Mobile · {p.mobile}
+                    </a>
+                  ) : null}
+                </>
               ) : (
                 <span className="pro-muted">Pas de numéro de téléphone.</span>
               )}
               <div className="px-call-meta">
-                <Badge label={stageLabel(p.stage)} status={p.stage === "rdv" || p.stage === "interesse" ? "ok" : "muted"} />
+                <Badge label={step ?? stageLabel(p.stage)} status={p.stage === "rdv" || p.stage === "interesse" || p.stage === "devis" ? "ok" : "muted"} />
+                {d.recovery ? <Badge label="Client à relancer" status="ok" /> : null}
                 {p.attempts ? <span className="pro-muted">{p.attempts} appel(s) sans réponse</span> : null}
                 {p.next_call_at ? <span className="pro-muted">Prévu le {fmtDate(p.next_call_at)}</span> : null}
               </div>
@@ -119,11 +156,11 @@ function CallCard() {
                   <dd>{p.address}</dd>
                 </>
               ) : null}
-              {p.email ? (
+              {realEmail ? (
                 <>
                   <dt>E-mail</dt>
                   <dd>
-                    <a href={`mailto:${p.email}`}>{p.email}</a>
+                    <a href={`mailto:${realEmail}`}>{realEmail}</a>
                   </dd>
                 </>
               ) : null}
@@ -167,6 +204,35 @@ function CallCard() {
             </p>
           </section>
 
+          {buys.n || d.recovery ? (
+            <section className="pro-panel">
+              <h2 className="pro-h2">Déjà client chez GLAM</h2>
+              {buys.n ? (
+                <>
+                  <p>
+                    <strong>{mad(buys.total)} TTC</strong>{" "}
+                    {buys.n > 1 ? `en ${buys.n} achats, du ${fmtDate(buys.first_at)} au ${fmtDate(buys.last_at)}.` : `en 1 achat, le ${fmtDate(buys.last_at)}.`}
+                  </p>
+                  {buys.brands.length ? <p className="pro-hint">Marques achetées : {buys.brands.map((b) => b.brand).join(", ")}</p> : null}
+                  <ul className="pro-list">
+                    {buys.sales.map((v) => (
+                      <li key={v.id}>
+                        <span className="pro-list-main">
+                          <Link params={{ id: String(v.id) }} to="/pro/admin/ventes/$id">
+                            {fmtDate(v.sold_at)} · {mad(v.total_ttc)}
+                          </Link>
+                          {v.items ? <span className="pro-list-meta">{v.items}</span> : null}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="pro-muted">Marqué client dans l'ERP, mais aucun achat n'est rattaché à sa fiche. Demandez-lui sur quels projets il a travaillé avec GLAM.</p>
+              )}
+            </section>
+          ) : null}
+
           <section className="pro-panel">
             <h2 className="pro-h2">Le script</h2>
             <h3 className="px-step">1. Ouverture</h3>
@@ -187,7 +253,7 @@ function CallCard() {
             <p className="px-say">{s.close}</p>
             <h3 className="px-step">5. Avant de raccrocher</h3>
             <p className="px-say">
-              {mobileKnown && p.email
+              {mobileKnown && realEmail
                 ? "Je vous envoie tout de suite notre présentation. C'est bien ce numéro sur WhatsApp ?"
                 : "Pour vous envoyer notre présentation, quel est le meilleur numéro WhatsApp, ou votre e-mail ?"}{" "}
               (→ notez-le dans « Après l'appel »)
@@ -210,17 +276,19 @@ function CallCard() {
                 <Notice tone="ok">
                   Enregistré : {outcomeLabel(logged)}.
                   {logged === "pas_repondu" ? " Il reviendra dans votre liste au prochain essai." : ""}
+                  {logged && STARTS_SEQ.includes(logged) ? " Les relances J2, J7, J15 et J30 apparaîtront dans votre liste à leur date." : ""}
                 </Notice>
               ) : null}
               <div className="px-outcomes">
-                {(Object.keys(CALL_OUTCOMES) as Outcome[]).map((o) => (
+                {(Object.keys(CALL_OUTCOMES) as Outcome[]).filter((o) => o !== "relance" || Boolean(d.relance)).map((o) => (
                   <button
                     aria-pressed={outcome === o}
                     className={outcome === o ? "pro-btn" : "pro-btn-line"}
                     key={o}
                     onClick={() => {
                       setOutcome(o);
-                      setDate(o === "rappeler" ? plusDays(2) : o === "interesse" ? plusDays(3) : "");
+                      const n = DEFAULT_DAYS[o];
+                      setDate(n ? plusDays(n) : "");
                     }}
                     type="button"
                   >
@@ -236,10 +304,10 @@ function CallCard() {
                       <input onChange={(e) => setDate(e.target.value)} required={outcome === "rdv"} type="date" value={date} />
                     </label>
                   ) : null}
-                  {outcome === "interesse" || outcome === "rdv" || outcome === "rappeler" ? (
+                  {ASK_CONTACT.includes(outcome) ? (
                     <>
                       <label className="pro-field">
-                        <span className="pro-label">Son mobile / WhatsApp</span>
+                        <span className="pro-label">{outcome === "mauvais_interlocuteur" ? "Mobile de la bonne personne" : "Son mobile / WhatsApp"}</span>
                         <input inputMode="tel" onChange={(e) => setMobile(e.target.value)} placeholder={mobileKnown ? "Déjà connu" : "06 …"} value={mobile} />
                       </label>
                       <label className="pro-field">
@@ -249,7 +317,7 @@ function CallCard() {
                     </>
                   ) : null}
                   <label className="pro-field pro-field-wide">
-                    <span className="pro-label">Note (facultatif)</span>
+                    <span className="pro-label">{outcome === "mauvais_interlocuteur" ? "Nom de la bonne personne (obligatoire)" : "Note (facultatif)"}</span>
                     <textarea
                       onChange={(e) => setNote(e.target.value)}
                       placeholder={outcome === "rdv" ? "Heure, avec qui, projet…" : "Ce qu'il a dit, nom de la bonne personne, projet en cours…"}
@@ -258,7 +326,12 @@ function CallCard() {
                     />
                   </label>
                   <div className="pro-form-actions">
-                    <button className="pro-btn" disabled={busy || (outcome === "rdv" && !date)} onClick={save} type="button">
+                    <button
+                      className="pro-btn"
+                      disabled={busy || (outcome === "rdv" && !date) || (outcome === "mauvais_interlocuteur" && !note.trim())}
+                      onClick={save}
+                      type="button"
+                    >
                       {busy ? "Enregistrement…" : "Enregistrer le résultat"}
                     </button>
                   </div>
@@ -273,7 +346,10 @@ function CallCard() {
 
           {edit && followUp ? (
             <section className="pro-panel">
-              <h2 className="pro-h2">Envoyer le suivi</h2>
+              <h2 className="pro-h2">{useRelance && d.relance ? `Relance J${d.relance.day} à envoyer` : "Envoyer le suivi"}</h2>
+              {useRelance ? (
+                <p className="pro-hint">Relisez le message, envoyez-le, puis cliquez « Relance envoyée » dans « Après l'appel ». Rien ne part sans vous.</p>
+              ) : null}
               <p className="pro-hint">
                 Conseillé ici : {CHANNELS[suggested]}. WhatsApp pour la plupart, e-mail pour les structures plus formelles, appel pour ceux qui préfèrent le contact direct.
               </p>
@@ -288,7 +364,7 @@ function CallCard() {
               {channel === "whatsapp" ? (
                 wa ? (
                   <>
-                    <pre className="px-message">{s.whatsapp}</pre>
+                    <pre className="px-message">{waText}</pre>
                     <a
                       className="pro-btn"
                       href={wa}
@@ -305,7 +381,7 @@ function CallCard() {
                   </>
                 ) : (
                   <p className="pro-muted">
-                    {p.phone ? "Numéro fixe : WhatsApp n'est pas possible. Envoyez l'e-mail, ou programmez simplement le rappel." : "Pas de numéro pour WhatsApp."}
+                    {p.phone || p.mobile ? "Numéro fixe : WhatsApp n'est pas possible. Envoyez l'e-mail, ou programmez simplement le rappel." : "Pas de numéro pour WhatsApp."}
                   </p>
                 )
               ) : null}
@@ -326,7 +402,7 @@ function CallCard() {
                         disabled={busy}
                         onClick={() =>
                           void act(() => sendFollowupFn({ data: { body, channel: "email", contactId: p.contact_id, subject } }), { refresh: false }).then(
-                            (r) => r && setSent(`E-mail envoyé à ${p.email}. Les réponses arriveront dans votre boîte.`),
+                            (r) => r && setSent(`E-mail envoyé à ${realEmail}. Les réponses arriveront dans votre boîte.`),
                           )
                         }
                         type="button"
@@ -337,7 +413,7 @@ function CallCard() {
                   </div>
                 ) : (
                   <p className="pro-muted">
-                    {p.email ? "L'envoi d'e-mails n'est pas activé sur le site." : "Pas d'adresse e-mail : ajoutez-la dans le CRM ou utilisez WhatsApp."}
+                    {realEmail ? "L'envoi d'e-mails n'est pas activé sur le site." : "Pas d'adresse e-mail : ajoutez-la dans le CRM ou utilisez WhatsApp."}
                   </p>
                 )
               ) : null}

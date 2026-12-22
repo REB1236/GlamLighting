@@ -5,8 +5,8 @@ import { assertSameOrigin, audit, requireStaff } from "../pro/auth.server";
 import { all, batch, clean, first, ProError, run } from "../pro/db.server";
 import { mailReady, sendMail } from "../site/mail.server";
 import { CONTACT_KINDS, keysOf } from "./options";
-import { CALL_OUTCOMES, CHANNELS, MAX_ATTEMPTS, OPEN_STAGES, PROSPECT_STAGES } from "./prospection-options";
-import { fill, SCRIPTS, segmentOf } from "./prospection-scripts";
+import { CALL_OUTCOMES, CHANNELS, FOLLOWUP_DAYS, MAX_ATTEMPTS, OPEN_STAGES, PROSPECT_STAGES, RECOVERY_SOURCE, SEQUENCE_STAGES } from "./prospection-options";
+import { fill, FOLLOWUPS, RECOVERY, SCRIPTS, segmentOf } from "./prospection-scripts";
 
 const id = z.number().int().positive();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -39,6 +39,17 @@ function workingDays(n: number) {
   return d.toISOString().slice(0, 10);
 }
 
+/** Date n calendar days after `from` (today by default), moved to Monday if it falls on a Sunday. */
+function calendarDays(n: number, from?: string) {
+  const d = from ? new Date(`${from.slice(0, 10)}T12:00:00Z`) : new Date();
+  d.setUTCDate(d.getUTCDate() + n);
+  if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** E-mails of the old system (@monluminaire and its misspellings) are placeholders, not real addresses. */
+const REAL_EMAIL = "(c.email IS NOT NULL AND c.email NOT LIKE '%@%monlum%')";
+
 function isManager(role: string) {
   return role === "admin";
 }
@@ -56,6 +67,7 @@ export interface QueueItem {
   last_name: string | null;
   company: string | null;
   phone: string | null;
+  mobile: string | null;
   email: string | null;
   city: string | null;
   stage: string;
@@ -66,10 +78,12 @@ export interface QueueItem {
   last_call_at: string | null;
   why: string | null;
   owner_id: number | null;
+  seq_step: number;
+  source_label: string | null;
 }
 
-const QUEUE_SELECT = `SELECT p.contact_id, c.kind, c.first_name, c.last_name, c.company, c.phone, c.email, c.city,
-  p.stage, p.priority, p.next_call_at, p.attempts, p.last_outcome, p.last_call_at, p.why, p.owner_id
+const QUEUE_SELECT = `SELECT p.contact_id, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city,
+  p.stage, p.priority, p.next_call_at, p.attempts, p.last_outcome, p.last_call_at, p.why, p.owner_id, p.seq_step, p.source_label
   FROM prospects p JOIN contacts c ON c.id = p.contact_id`;
 
 /* ---------- the rep's day ---------- */
@@ -138,19 +152,20 @@ export const prospectFn = createServerFn({ method: "GET" })
         source_label: string | null;
         source_url: string | null;
         do_not_contact: number;
+        seq_start: string | null;
         notes: string | null;
         owner: string | null;
         owner_phone: string | null;
         owner_email: string | null;
       }
     >(
-      `SELECT p.*, c.kind, c.first_name, c.last_name, c.company, c.phone, c.email, c.city, c.notes,
+      `SELECT p.*, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city, c.notes,
               u.first_name || ' ' || u.last_name AS owner, u.phone AS owner_phone, u.email AS owner_email
        FROM prospects p JOIN contacts c ON c.id = p.contact_id LEFT JOIN users u ON u.id = p.owner_id WHERE p.contact_id = ?`,
       data.id,
     );
     if (!p) throw new ProError("Prospect introuvable.", "notfound");
-    const [calls, notes, people] = await Promise.all([
+    const [calls, notes, people, buys, lastSales, brands] = await Promise.all([
       all<{ id: number; outcome: string; note: string | null; followup: string | null; created_at: string; author: string | null }>(
         `SELECT k.id, k.outcome, k.note, k.followup, k.created_at, u.first_name || ' ' || u.last_name AS author
          FROM prospect_calls k LEFT JOIN users u ON u.id = k.user_id WHERE k.contact_id = ? ORDER BY k.id DESC LIMIT 30`,
@@ -161,6 +176,24 @@ export const prospectFn = createServerFn({ method: "GET" })
         data.id,
       ),
       isManager(me.role) ? team() : Promise.resolve([] as { id: number; name: string; role: string }[]),
+      // What this contact already bought from GLAM (ERP sales linked to the contact).
+      first<{ n: number; total: number | null; first_at: string | null; last_at: string | null }>(
+        `SELECT COUNT(*) AS n, SUM(total_ttc) AS total, MIN(sold_at) AS first_at, MAX(sold_at) AS last_at
+         FROM sales WHERE contact_id = ? AND status NOT IN ('annulee','transfert')`,
+        data.id,
+      ),
+      all<{ id: number; number: string; sold_at: string; total_ttc: number; items: string | null }>(
+        `SELECT s.id, s.number, s.sold_at, s.total_ttc,
+           (SELECT group_concat(l.label, ' · ') FROM (SELECT label FROM sale_lines WHERE sale_id = s.id ORDER BY unit_price * qty DESC LIMIT 3) l) AS items
+         FROM sales s WHERE s.contact_id = ? AND s.status NOT IN ('annulee','transfert') ORDER BY s.sold_at DESC LIMIT 6`,
+        data.id,
+      ),
+      all<{ brand: string; total: number }>(
+        `SELECT l.brand, SUM(l.unit_price * l.qty) AS total FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+         WHERE s.contact_id = ? AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
+         GROUP BY l.brand ORDER BY total DESC LIMIT 5`,
+        data.id,
+      ),
     ]);
     const seg = segmentOf(p.kind);
     const s = SCRIPTS[seg];
@@ -172,9 +205,27 @@ export const prospectFn = createServerFn({ method: "GET" })
       societe: p.company,
       tel: me.phone,
     };
+    const recovery = p.source_label === RECOVERY_SOURCE;
+    // Follow-up due in the sequence: the message of the step the prospect is at (J2, J7, J15 or J30).
+    const inSeq = (SEQUENCE_STAGES as readonly string[]).includes(p.stage) && Boolean(p.seq_start) && p.seq_step < FOLLOWUP_DAYS.length;
+    const stepDay = inSeq ? FOLLOWUP_DAYS[p.seq_step] : null;
+    const tpl = stepDay ? FOLLOWUPS[stepDay] : null;
+    const realEmail = p.email && !/@.*monlum/i.test(p.email) ? p.email : null;
     return {
       calls,
-      canEmail: mailReady() && Boolean(p.email),
+      canEmail: mailReady() && Boolean(realEmail),
+      purchases: {
+        brands,
+        first_at: buys?.first_at ?? null,
+        last_at: buys?.last_at ?? null,
+        n: buys?.n ?? 0,
+        sales: lastSales,
+        total: buys?.total ?? 0,
+      },
+      recovery,
+      relance: tpl && stepDay
+        ? { day: stepDay, emailBody: fill(tpl.emailBody, vars), emailSubject: fill(tpl.emailSubject, vars), whatsapp: fill(tpl.whatsapp, vars) }
+        : null,
       manager: isManager(me.role),
       notes,
       prospect: p,
@@ -183,7 +234,9 @@ export const prospectFn = createServerFn({ method: "GET" })
         close: fill(s.close, vars),
         emailBody: fill(s.emailBody, vars),
         emailSubject: fill(s.emailSubject, vars),
-        opener: fill(s.opener, vars),
+        angle: recovery ? RECOVERY.angle : s.angle,
+        opener: fill(recovery ? RECOVERY.opener : s.opener, vars),
+        questions: recovery ? RECOVERY.questions : s.questions,
         segment: seg,
         whatsapp: fill(s.whatsapp, vars),
       },
@@ -208,8 +261,8 @@ export const logCallFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     assertSameOrigin();
     const me = await requireStaff("crm", "edit");
-    const p = await first<{ attempts: number; stage: string; do_not_contact: number }>(
-      "SELECT attempts, stage, do_not_contact FROM prospects WHERE contact_id = ?",
+    const p = await first<{ attempts: number; stage: string; do_not_contact: number; seq_start: string | null; seq_step: number }>(
+      "SELECT attempts, stage, do_not_contact, seq_start, seq_step FROM prospects WHERE contact_id = ?",
       data.contactId,
     );
     if (!p) throw new ProError("Prospect introuvable.", "notfound");
@@ -219,8 +272,38 @@ export const logCallFn = createServerFn({ method: "POST" })
     let attempts = p.attempts;
     let dnc = p.do_not_contact;
     let reminder: { kind: string; body: string; due: string } | null = null;
+    let seqStart = p.seq_start;
+    let seqStep = p.seq_step;
+    const inSeq = (SEQUENCE_STAGES as readonly string[]).includes(p.stage) && Boolean(p.seq_start);
+    /** Starts the J2 → J30 sequence from today's positive call. */
+    const startSeq = (body: string) => {
+      seqStart = todayIso();
+      seqStep = 0;
+      next = data.date ?? calendarDays(FOLLOWUP_DAYS[0]);
+      reminder = { body: `[Prospection] ${body}${note ? ` : ${note}` : ""}`, due: next, kind: "appel" };
+    };
+    /** Moves to the next step of the sequence; after J30 without answer the prospect leaves the queue. */
+    const nextStep = () => {
+      seqStep += 1;
+      if (seqStep >= FOLLOWUP_DAYS.length) {
+        stage = "perdu";
+        next = null;
+        return;
+      }
+      const due = calendarDays(FOLLOWUP_DAYS[seqStep], seqStart ?? undefined);
+      next = data.date ?? (due > todayIso() ? due : calendarDays(1));
+      reminder = { body: `[Prospection] Relance J${FOLLOWUP_DAYS[seqStep]}${note ? ` : ${note}` : ""}`, due: next, kind: "appel" };
+    };
     switch (data.outcome) {
+      case "relance":
+        if (!inSeq) throw new ProError("Aucune relance n'est en cours pour ce prospect.");
+        nextStep();
+        break;
       case "pas_repondu":
+        if (inSeq) {
+          nextStep();
+          break;
+        }
         attempts += 1;
         if (attempts >= MAX_ATTEMPTS) {
           stage = "perdu";
@@ -236,12 +319,32 @@ export const logCallFn = createServerFn({ method: "POST" })
         break;
       case "interesse":
         stage = "interesse";
-        next = data.date ?? workingDays(3);
-        reminder = { body: `[Prospection] Relancer après l'envoi de la présentation${note ? ` : ${note}` : ""}`, due: next, kind: "appel" };
+        startSeq("Relance J2 après l'envoi de la présentation");
+        break;
+      case "catalogue_demande":
+        stage = "interesse";
+        startSeq("Envoyer le catalogue, puis relance J2");
+        break;
+      case "devis_demande":
+        stage = "devis";
+        startSeq("Préparer et envoyer le devis, puis relance J2");
+        break;
+      case "deja_equipe":
+        // Not now: back in the list in six months, unless another date was agreed.
+        stage = "a_rappeler";
+        seqStart = null;
+        next = data.date ?? calendarDays(180);
+        reminder = { body: `[Prospection] Déjà équipé : reprendre contact${note ? ` : ${note}` : ""}`, due: next, kind: "appel" };
+        break;
+      case "mauvais_interlocuteur":
+        if (!note) throw new ProError("Notez le nom et, si possible, le numéro de la bonne personne.");
+        next = data.date ?? workingDays(1);
+        reminder = { body: `[Prospection] Appeler la bonne personne : ${note}`, due: next, kind: "appel" };
         break;
       case "rdv":
         if (!data.date) throw new ProError("Indiquez la date du rendez-vous.");
         stage = "rdv";
+        seqStart = null;
         next = data.date;
         reminder = { body: `[Prospection] Rendez-vous au showroom${note ? ` : ${note}` : ""}`, due: next, kind: "rdv" };
         break;
@@ -261,9 +364,9 @@ export const logCallFn = createServerFn({ method: "POST" })
         sql: "INSERT INTO prospect_calls (contact_id, user_id, outcome, note) VALUES (?, ?, ?, ?)",
       },
       {
-        args: [stage, next, attempts, data.outcome, dnc, data.contactId],
+        args: [stage, next, attempts, data.outcome, dnc, seqStart, seqStep, data.contactId],
         sql: `UPDATE prospects SET stage = ?, next_call_at = ?, attempts = ?, last_outcome = ?, last_call_at = datetime('now'),
-              do_not_contact = ?, updated_at = datetime('now') WHERE contact_id = ?`,
+              do_not_contact = ?, seq_start = ?, seq_step = ?, updated_at = datetime('now') WHERE contact_id = ?`,
       },
       // Earlier prospecting reminders for this contact are closed: only the newest one stays open.
       {
@@ -271,22 +374,22 @@ export const logCallFn = createServerFn({ method: "POST" })
         sql: "UPDATE contact_notes SET done = 1 WHERE contact_id = ? AND done = 0 AND body LIKE '[Prospection]%'",
       },
       {
-        args: [data.contactId, me.id, `Appel de prospection : ${label}${note ? ` — ${note}` : ""}`],
-        sql: "INSERT INTO contact_notes (contact_id, user_id, kind, body) VALUES (?, ?, 'appel', ?)",
+        args: [data.contactId, me.id, data.outcome === "relance" ? "whatsapp" : "appel", `${data.outcome === "relance" ? "Prospection" : "Appel de prospection"} : ${label}${note ? ` — ${note}` : ""}`],
+        sql: "INSERT INTO contact_notes (contact_id, user_id, kind, body) VALUES (?, ?, ?, ?)",
       },
       {
         args: [data.outcome === "stop" ? "inactif" : null, data.contactId],
         sql: "UPDATE contacts SET status = COALESCE(?, status), updated_at = datetime('now') WHERE id = ?",
       },
     ];
-    // Mobile or e-mail obtained during the call: the follow-up can go out right away. The old number is kept in the notes.
+    // Mobile or e-mail obtained during the call: the follow-up can go out right away. A previous mobile is kept in the notes.
     const email = clean(data.email, 160)?.toLowerCase() ?? null;
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ProError("Adresse e-mail invalide.");
     const mobile = clean(data.mobile, 40);
     if (mobile)
       stmts.push({
         args: [mobile, mobile, data.contactId],
-        sql: `UPDATE contacts SET notes = TRIM(COALESCE(notes, '') || CASE WHEN phone IS NOT NULL AND phone != ? THEN char(10) || 'Ancien numéro : ' || phone ELSE '' END), phone = ? WHERE id = ?`,
+        sql: `UPDATE contacts SET notes = TRIM(COALESCE(notes, '') || CASE WHEN mobile IS NOT NULL AND mobile != ? THEN char(10) || 'Ancien mobile : ' || mobile ELSE '' END), mobile = ? WHERE id = ?`,
       });
     if (email) stmts.push({ args: [email, data.contactId], sql: "UPDATE contacts SET email = ? WHERE id = ?" });
     if (reminder)
@@ -319,7 +422,7 @@ export const sendFollowupFn = createServerFn({ method: "POST" })
     if (c.do_not_contact) throw new ProError("Ce contact a demandé à ne plus être sollicité.");
     let sent = true;
     if (data.channel === "email") {
-      if (!c.email) throw new ProError("Ce prospect n'a pas d'adresse e-mail.");
+      if (!c.email || /@.*monlum/i.test(c.email)) throw new ProError("Ce prospect n'a pas d'adresse e-mail valable.");
       if (!mailReady()) throw new ProError("L'envoi d'e-mails n'est pas configuré sur le site.");
       const subject = clean(data.subject, 200);
       const body = clean(data.body, 6000);
@@ -469,7 +572,7 @@ export const prospectsFromCrmFn = createServerFn({ method: "POST" })
     const marks = data.kinds.map(() => "?").join(",");
     const rows = await all<{ id: number; owner_id: number | null }>(
       `SELECT c.id, c.owner_id FROM contacts c
-       WHERE c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.email IS NOT NULL)
+       WHERE c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
          AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.contact_id = c.id)
          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.contact_id = c.id AND s.status NOT IN ('annulee','transfert') AND s.sold_at >= date('now', ?))`,
       ...data.kinds,
@@ -522,8 +625,8 @@ export const importProspectsFn = createServerFn({ method: "POST" })
     const cols = lines[0].split(sep).map((h) => HEADERS[h.trim().toLowerCase().replace(/^"|"$/g, "")] ?? null);
     if (!cols.includes("company") && !cols.includes("contact")) throw new ProError("Il faut au moins une colonne « Société » ou « Contact ».");
     if (!cols.includes("phone") && !cols.includes("email")) throw new ProError("Il faut au moins une colonne « Téléphone » ou « E-mail ».");
-    const existing = await all<{ phone: string | null; email: string | null; company: string | null }>("SELECT phone, email, company FROM contacts");
-    const phones = new Set(existing.map((e) => normPhone(e.phone)).filter(Boolean));
+    const existing = await all<{ phone: string | null; mobile: string | null; email: string | null }>("SELECT phone, mobile, email FROM contacts");
+    const phones = new Set(existing.flatMap((e) => [normPhone(e.phone), normPhone(e.mobile)]).filter(Boolean));
     const emails = new Set(existing.map((e) => (e.email ?? "").toLowerCase()).filter(Boolean));
     let added = 0;
     let skipped = 0;
@@ -595,4 +698,159 @@ export const distributeProspectsFn = createServerFn({ method: "POST" })
     for (let i = 0; i < stmts.length; i += 200) await batch(stmts.slice(i, i + 200));
     await audit(me, "crm", "Prospects répartis entre les commerciaux", `${rows.length} prospect(s)`);
     return { shared: rows.length };
+  });
+
+/* ---------- Revenue Recovery: professional clients with no purchase for 12 months ---------- */
+
+export interface DormantRow {
+  id: number;
+  kind: string;
+  first_name: string | null;
+  last_name: string | null;
+  company: string | null;
+  phone: string | null;
+  mobile: string | null;
+  email: string | null;
+  city: string | null;
+  n: number;
+  total: number;
+  first_at: string | null;
+  last_at: string | null;
+  stage: string | null;
+  owner: string | null;
+  last_call_at: string | null;
+  do_not_contact: number | null;
+  brands: string | null;
+}
+
+/** Professional contacts marked as clients, or with purchases, and nothing bought for 12 months. */
+const DORMANT = `WITH b AS (
+    SELECT contact_id, COUNT(*) AS n, SUM(total_ttc) AS total, MIN(sold_at) AS first_at, MAX(sold_at) AS last_at
+    FROM sales WHERE contact_id IS NOT NULL AND status NOT IN ('annulee','transfert') GROUP BY contact_id
+  ), d AS (
+    SELECT c.id, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile,
+      CASE WHEN ${REAL_EMAIL} THEN c.email END AS email, c.city,
+      COALESCE(b.n, 0) AS n, COALESCE(b.total, 0) AS total, b.first_at, b.last_at
+    FROM contacts c LEFT JOIN b ON b.contact_id = c.id
+    WHERE c.kind != 'particulier' AND c.status != 'inactif' AND (c.status = 'client' OR b.n > 0)
+      AND (b.last_at IS NULL OR b.last_at < date('now', '-12 months'))
+      AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
+  )`;
+
+export const recoveryListFn = createServerFn({ method: "GET" })
+  .validator(
+    z.object({
+      kind: z.string().max(20).optional(),
+      page: z.number().int().min(1).optional(),
+      q: z.string().max(80).optional(),
+      state: z.enum(["tous", "libres", "file"]).optional(),
+    }),
+  )
+  .handler(async ({ data }) => {
+    const me = await requireStaff("crm");
+    const PAGE = 50;
+    const page = data.page ?? 1;
+    const q = (data.q ?? "").trim().toLowerCase();
+    const like = q ? `%${q}%` : null;
+    const state = data.state ?? "tous";
+    const where = `WHERE (? IS NULL OR d.kind = ?)
+      AND (? = 'tous' OR (? = 'libres' AND p.contact_id IS NULL) OR (? = 'file' AND p.contact_id IS NOT NULL))
+      AND (? IS NULL OR lower(COALESCE(d.company,'') || ' ' || COALESCE(d.first_name,'') || ' ' || COALESCE(d.last_name,'') || ' ' || COALESCE(d.phone,'') || ' ' || COALESCE(d.mobile,'')) LIKE ?)`;
+    const args = [data.kind ?? null, data.kind ?? null, state, state, state, like, like];
+    const from = `FROM d LEFT JOIN prospects p ON p.contact_id = d.id LEFT JOIN users u ON u.id = p.owner_id`;
+    const [rows, total, kpi, back, people] = await Promise.all([
+      all<DormantRow>(
+        `${DORMANT} SELECT d.*, p.stage, u.first_name || ' ' || u.last_name AS owner, p.last_call_at, p.do_not_contact,
+           (SELECT group_concat(brand, ', ') FROM (SELECT l.brand FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+              WHERE s.contact_id = d.id AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
+              GROUP BY l.brand ORDER BY SUM(l.unit_price * l.qty) DESC LIMIT 3)) AS brands
+         ${from} ${where} ORDER BY d.total DESC, d.last_at DESC LIMIT ? OFFSET ?`,
+        ...args,
+        PAGE,
+        (page - 1) * PAGE,
+      ),
+      first<{ n: number }>(`${DORMANT} SELECT COUNT(*) AS n ${from} ${where}`, ...args),
+      first<{ n: number; value: number; with_history: number; queued: number; called: number; rdv: number }>(
+        `${DORMANT} SELECT COUNT(*) AS n, SUM(d.total) AS value, SUM(CASE WHEN d.n > 0 THEN 1 ELSE 0 END) AS with_history,
+           SUM(CASE WHEN p.contact_id IS NOT NULL THEN 1 ELSE 0 END) AS queued,
+           SUM(CASE WHEN p.last_call_at IS NOT NULL THEN 1 ELSE 0 END) AS called,
+           SUM(CASE WHEN p.stage = 'rdv' THEN 1 ELSE 0 END) AS rdv
+         FROM d LEFT JOIN prospects p ON p.contact_id = d.id`,
+      ),
+      // Sales made by clients put back in the queue, after the day they were added: the revenue recovered.
+      first<{ n: number; clients: number; value: number }>(
+        `SELECT COUNT(*) AS n, COUNT(DISTINCT s.contact_id) AS clients, SUM(s.total_ttc) AS value
+         FROM sales s JOIN prospects p ON p.contact_id = s.contact_id
+         WHERE p.source_label = ? AND s.status NOT IN ('annulee','transfert') AND s.sold_at >= date(p.created_at)`,
+        RECOVERY_SOURCE,
+      ),
+      team(),
+    ]);
+    return {
+      kpi: {
+        back: { clients: back?.clients ?? 0, n: back?.n ?? 0, value: back?.value ?? 0 },
+        called: kpi?.called ?? 0,
+        n: kpi?.n ?? 0,
+        queued: kpi?.queued ?? 0,
+        rdv: kpi?.rdv ?? 0,
+        value: kpi?.value ?? 0,
+        withHistory: kpi?.with_history ?? 0,
+      },
+      manager: isManager(me.role),
+      page,
+      pages: Math.max(1, Math.ceil((total?.n ?? 0) / PAGE)),
+      rows,
+      team: people,
+      total: total?.n ?? 0,
+    };
+  });
+
+function mad(v: number) {
+  return `${Math.round(v).toLocaleString("fr-FR").replace(/\u202f|\u00a0/g, " ")} MAD`;
+}
+
+function frDate(iso: string | null) {
+  return iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
+}
+
+/** Puts the chosen dormant clients in the call queue of one rep, or shares them in turn between several. */
+export const recoveryAddFn = createServerFn({ method: "POST" })
+  .validator(z.object({ ids: z.array(id).min(1).max(500), ownerIds: z.array(id).min(1).max(10) }))
+  .handler(async ({ data }) => {
+    assertSameOrigin();
+    const me = await requireStaff("crm", "edit");
+    if (!isManager(me.role)) throw new ProError("Seul un administrateur répartit les clients à relancer.", "forbidden");
+    const marks = data.ids.map(() => "?").join(",");
+    const rows = await all<DormantRow>(
+      `${DORMANT} SELECT d.*, NULL AS stage, NULL AS owner, NULL AS last_call_at, NULL AS do_not_contact,
+         (SELECT group_concat(brand, ', ') FROM (SELECT l.brand FROM sale_lines l JOIN sales s ON s.id = l.sale_id
+            WHERE s.contact_id = d.id AND s.status NOT IN ('annulee','transfert') AND l.brand IS NOT NULL AND l.brand != ''
+            GROUP BY l.brand ORDER BY SUM(l.unit_price * l.qty) DESC LIMIT 3)) AS brands
+       FROM d WHERE d.id IN (${marks}) ORDER BY d.total DESC`,
+      ...data.ids,
+    );
+    const open = OPEN_STAGES.map((s) => `'${s}'`).join(",");
+    const stmts = rows.flatMap((r, i) => {
+      const owner = data.ownerIds[i % data.ownerIds.length];
+      const why = r.n
+        ? `Client pro : ${r.n > 1 ? `${r.n} achats pour ${mad(r.total)} TTC, du ${frDate(r.first_at)} au ${frDate(r.last_at)}` : `1 achat de ${mad(r.total)} TTC le ${frDate(r.last_at)}`}.${r.brands ? ` Marques : ${r.brands}.` : ""} Plus rien depuis.`
+        : "Client pro selon l'ERP, sans achat rattaché à sa fiche ces 12 derniers mois.";
+      return [
+        {
+          args: [r.id, owner, RECOVERY_SOURCE, why] as (string | number | null)[],
+          // Already in the queue and still open: moved to the chosen rep and flagged as recovery. Closed ones (lost, stop) stay as they are.
+          sql: `INSERT INTO prospects (contact_id, owner_id, stage, priority, source_label, why) VALUES (?, ?, 'a_appeler', 1, ?, ?)
+                ON CONFLICT(contact_id) DO UPDATE SET owner_id = excluded.owner_id, source_label = excluded.source_label, why = excluded.why,
+                  priority = 1, updated_at = datetime('now')
+                WHERE prospects.do_not_contact = 0 AND prospects.stage IN (${open})`,
+        },
+        {
+          args: [owner, r.id] as (string | number | null)[],
+          sql: "UPDATE contacts SET owner_id = ? WHERE id = ? AND EXISTS (SELECT 1 FROM prospects WHERE contact_id = contacts.id AND do_not_contact = 0)",
+        },
+      ];
+    });
+    for (let i = 0; i < stmts.length; i += 200) await batch(stmts.slice(i, i + 200));
+    await audit(me, "crm", "Clients pros dormants mis en relance", `${rows.length} client(s)`);
+    return { added: rows.length, ignored: data.ids.length - rows.length };
   });

@@ -103,6 +103,7 @@ import { Route as ProEspaceAdminProjetsIdRouteImport } from './routes/pro/_espac
 import { Route as ProEspaceAdminProspectionIndexRouteImport } from './routes/pro/_espace/admin/prospection.index'
 import { Route as ProEspaceAdminProspectionIdRouteImport } from './routes/pro/_espace/admin/prospection.$id'
 import { Route as ProEspaceAdminProspectionEquipeRouteImport } from './routes/pro/_espace/admin/prospection.equipe'
+import { Route as ProEspaceAdminProspectionRecoveryRouteImport } from './routes/pro/_espace/admin/prospection.recovery'
 import { Route as ProEspaceAdminStocksIndexRouteImport } from './routes/pro/_espace/admin/stocks.index'
 import { Route as ProEspaceAdminStocksIdRouteImport } from './routes/pro/_espace/admin/stocks.$id'
 import { Route as ProEspaceAdminVentesIndexRouteImport } from './routes/pro/_espace/admin/ventes.index'
@@ -598,6 +599,12 @@ const ProEspaceAdminProspectionEquipeRoute =
     path: '/prospection/equipe',
     getParentRoute: () => ProEspaceAdminRoute,
   } as any)
+const ProEspaceAdminProspectionRecoveryRoute =
+  ProEspaceAdminProspectionRecoveryRouteImport.update({
+    id: '/prospection/recovery',
+    path: '/prospection/recovery',
+    getParentRoute: () => ProEspaceAdminRoute,
+  } as any)
 const ProEspaceAdminStocksIndexRoute =
   ProEspaceAdminStocksIndexRouteImport.update({
     id: '/stocks/',
@@ -708,6 +715,7 @@ export interface FileRoutesByFullPath {
   '/pro/admin/projets/$id': typeof ProEspaceAdminProjetsIdRoute
   '/pro/admin/prospection/$id': typeof ProEspaceAdminProspectionIdRoute
   '/pro/admin/prospection/equipe': typeof ProEspaceAdminProspectionEquipeRoute
+  '/pro/admin/prospection/recovery': typeof ProEspaceAdminProspectionRecoveryRoute
   '/pro/admin/stocks/$id': typeof ProEspaceAdminStocksIdRoute
   '/pro/admin/ventes/$id': typeof ProEspaceAdminVentesIdRoute
   '/pro/admin/achats/': typeof ProEspaceAdminAchatsIndexRoute
@@ -806,6 +814,7 @@ export interface FileRoutesByTo {
   '/pro/admin/projets/$id': typeof ProEspaceAdminProjetsIdRoute
   '/pro/admin/prospection/$id': typeof ProEspaceAdminProspectionIdRoute
   '/pro/admin/prospection/equipe': typeof ProEspaceAdminProspectionEquipeRoute
+  '/pro/admin/prospection/recovery': typeof ProEspaceAdminProspectionRecoveryRoute
   '/pro/admin/stocks/$id': typeof ProEspaceAdminStocksIdRoute
   '/pro/admin/ventes/$id': typeof ProEspaceAdminVentesIdRoute
   '/pro/admin/achats': typeof ProEspaceAdminAchatsIndexRoute
@@ -907,6 +916,7 @@ export interface FileRoutesById {
   '/pro/_espace/admin/projets/$id': typeof ProEspaceAdminProjetsIdRoute
   '/pro/_espace/admin/prospection/$id': typeof ProEspaceAdminProspectionIdRoute
   '/pro/_espace/admin/prospection/equipe': typeof ProEspaceAdminProspectionEquipeRoute
+  '/pro/_espace/admin/prospection/recovery': typeof ProEspaceAdminProspectionRecoveryRoute
   '/pro/_espace/admin/stocks/$id': typeof ProEspaceAdminStocksIdRoute
   '/pro/_espace/admin/ventes/$id': typeof ProEspaceAdminVentesIdRoute
   '/pro/_espace/admin/achats/': typeof ProEspaceAdminAchatsIndexRoute
@@ -1009,6 +1019,7 @@ export interface FileRouteTypes {
     | '/pro/admin/projets/$id'
     | '/pro/admin/prospection/$id'
     | '/pro/admin/prospection/equipe'
+    | '/pro/admin/prospection/recovery'
     | '/pro/admin/stocks/$id'
     | '/pro/admin/ventes/$id'
     | '/pro/admin/achats/'
@@ -1107,6 +1118,7 @@ export interface FileRouteTypes {
     | '/pro/admin/projets/$id'
     | '/pro/admin/prospection/$id'
     | '/pro/admin/prospection/equipe'
+    | '/pro/admin/prospection/recovery'
     | '/pro/admin/stocks/$id'
     | '/pro/admin/ventes/$id'
     | '/pro/admin/achats'
@@ -1207,6 +1219,7 @@ export interface FileRouteTypes {
     | '/pro/_espace/admin/projets/$id'
     | '/pro/_espace/admin/prospection/$id'
     | '/pro/_espace/admin/prospection/equipe'
+    | '/pro/_espace/admin/prospection/recovery'
     | '/pro/_espace/admin/stocks/$id'
     | '/pro/_espace/admin/ventes/$id'
     | '/pro/_espace/admin/achats/'
@@ -1915,6 +1928,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProEspaceAdminProspectionEquipeRouteImport
       parentRoute: typeof ProEspaceAdminRoute
     }
+    '/pro/_espace/admin/prospection/recovery': {
+      id: '/pro/_espace/admin/prospection/recovery'
+      path: '/prospection/recovery'
+      fullPath: '/pro/admin/prospection/recovery'
+      preLoaderRoute: typeof ProEspaceAdminProspectionRecoveryRouteImport
+      parentRoute: typeof ProEspaceAdminRoute
+    }
     '/pro/_espace/admin/stocks/': {
       id: '/pro/_espace/admin/stocks/'
       path: '/stocks'
@@ -1985,6 +2005,7 @@ interface ProEspaceAdminRouteChildren {
   ProEspaceAdminProjetsIdRoute: typeof ProEspaceAdminProjetsIdRoute
   ProEspaceAdminProspectionIdRoute: typeof ProEspaceAdminProspectionIdRoute
   ProEspaceAdminProspectionEquipeRoute: typeof ProEspaceAdminProspectionEquipeRoute
+  ProEspaceAdminProspectionRecoveryRoute: typeof ProEspaceAdminProspectionRecoveryRoute
   ProEspaceAdminStocksIdRoute: typeof ProEspaceAdminStocksIdRoute
   ProEspaceAdminVentesIdRoute: typeof ProEspaceAdminVentesIdRoute
   ProEspaceAdminAchatsIndexRoute: typeof ProEspaceAdminAchatsIndexRoute
@@ -2038,6 +2059,8 @@ const ProEspaceAdminRouteChildren: ProEspaceAdminRouteChildren = {
   ProEspaceAdminProjetsIdRoute: ProEspaceAdminProjetsIdRoute,
   ProEspaceAdminProspectionIdRoute: ProEspaceAdminProspectionIdRoute,
   ProEspaceAdminProspectionEquipeRoute: ProEspaceAdminProspectionEquipeRoute,
+  ProEspaceAdminProspectionRecoveryRoute:
+    ProEspaceAdminProspectionRecoveryRoute,
   ProEspaceAdminStocksIdRoute: ProEspaceAdminStocksIdRoute,
   ProEspaceAdminVentesIdRoute: ProEspaceAdminVentesIdRoute,
   ProEspaceAdminAchatsIndexRoute: ProEspaceAdminAchatsIndexRoute,

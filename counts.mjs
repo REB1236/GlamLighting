@@ -1,0 +1,12 @@
+import { createClient } from "@libsql/client";
+import fs from "fs";
+const env = Object.fromEntries(fs.readFileSync("/home/user/secrets/env.prod","utf8").split("\n").filter(l=>l.includes("=")).map(l=>{const i=l.indexOf("=");return [l.slice(0,i),l.slice(i+1).replace(/^"|"$/g,"")]}));
+const db = createClient({ url: env.TURSO_DATABASE_URL, authToken: env.TURSO_AUTH_TOKEN });
+const t = (await db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).rows.map(r=>r.name);
+const out = {};
+for (const n of t) out[n] = Number((await db.execute(`SELECT COUNT(*) AS n FROM "${n}"`)).rows[0].n);
+out._last_migration = (await db.execute("SELECT name FROM _migrations ORDER BY rowid DESC LIMIT 1")).rows[0].name;
+out._prospect_cols = (await db.execute("PRAGMA table_info(prospects)")).rows.map(r=>r.name).join(",");
+out._sales_sum = (await db.execute("SELECT ROUND(SUM(total_ttc)) s FROM sales")).rows[0].s;
+fs.writeFileSync(process.argv[2], JSON.stringify(out, null, 1));
+console.log(Object.keys(out).length, "tables", JSON.stringify(out).slice(0, 1500));

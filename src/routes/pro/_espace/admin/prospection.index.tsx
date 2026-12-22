@@ -51,6 +51,9 @@ function Queue() {
           <Link className="pro-btn-line" to="/pro/admin/prospection/equipe">
             Suivi de l'équipe et import
           </Link>
+          <Link className="pro-btn-line" to="/pro/admin/prospection/recovery">
+            Clients pros à relancer
+          </Link>
         </form>
       ) : null}
 
@@ -62,8 +65,8 @@ function Queue() {
       </div>
 
       <section className="pro-panel">
-        <h2 className="pro-h2">Rappels promis ({d.due.length})</h2>
-        <QueueList empty="Aucun rappel prévu aujourd'hui." items={d.due} today={d.today} />
+        <h2 className="pro-h2">Rappels et relances du jour ({d.due.length})</h2>
+        <QueueList empty="Aucun rappel ni relance prévus aujourd'hui." items={d.due} today={d.today} />
       </section>
       <section className="pro-panel">
         <h2 className="pro-h2">Nouveaux prospects à appeler ({d.fresh.length})</h2>

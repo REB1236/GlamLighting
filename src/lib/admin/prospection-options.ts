@@ -15,11 +15,25 @@ export const CALL_OUTCOMES = {
   pas_repondu: "Pas de réponse",
   rappeler: "Rappeler",
   interesse: "Intéressé",
+  catalogue_demande: "Catalogue demandé",
+  devis_demande: "Devis demandé",
   rdv: "Rendez-vous",
+  relance: "Relance envoyée",
+  deja_equipe: "Déjà équipé",
+  mauvais_interlocuteur: "Mauvais interlocuteur",
   pas_interesse: "Pas intéressé",
   mauvais_numero: "Mauvais numéro",
   stop: "Ne plus appeler",
 } as const;
+
+/** Follow-up sequence after a first positive call (J0): days after that call. */
+export const FOLLOWUP_DAYS = [2, 7, 15, 30] as const;
+
+/** Stages where the follow-up sequence runs. */
+export const SEQUENCE_STAGES = ["interesse", "devis"] as const;
+
+/** Source label of the dormant professional clients put back in the queue. */
+export const RECOVERY_SOURCE = "Revenue Recovery";
 
 export const CHANNELS = {
   whatsapp: "WhatsApp",

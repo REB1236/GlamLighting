@@ -26,6 +26,8 @@ export const CONTACT_SOURCES = {
   salon: "Salon ou événement",
   campagne: "Campagne",
   prospection: "Prospection commerciale",
+  partenaire_artco: "Partenaire ARTCO",
+  partenaire_corner: "Partenaire Corner Living",
   autre: "Autre",
 } as const;
 

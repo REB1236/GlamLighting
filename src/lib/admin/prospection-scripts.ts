@@ -292,3 +292,50 @@ export function fill(t: string, v: { contact?: string | null; societe?: string |
     .replaceAll("{tel}", v.tel?.trim() || "05 37 67 02 62")
     .replaceAll("{email}", v.email?.trim() || "contact@glamlighting.ma");
 }
+
+/* ---------- Revenue Recovery: professionals who already bought from GLAM ---------- */
+
+/** Opening line for a dormant client: he knows GLAM, the call is a follow-up, not a cold call. */
+export const RECOVERY = {
+  angle:
+    "Client professionnel qui a déjà acheté chez GLAM mais plus depuis au moins 12 mois. Il connaît la maison : l'objectif est de reprendre contact et de savoir s'il a un projet en cours.",
+  opener:
+    "Bonjour {contact}, {commercial} de GLAM lighting, le showroom de l'Agdal. Vous avez déjà travaillé avec nous et je vous appelle pour prendre de vos nouvelles : avez-vous en ce moment des projets où l'éclairage n'est pas encore choisi ?",
+  questions: [
+    "Les luminaires que vous avez pris chez nous vous ont-ils donné satisfaction ? Un souci à régler ?",
+    "Sur quels projets travaillez-vous en ce moment, et à quelle étape en êtes-vous ?",
+    "Qui choisit l'éclairage sur ces projets : vous, le client, un architecte ?",
+  ],
+};
+
+/** Follow-up messages of the sequence, sent by the rep after checking them (never automatically). */
+export const FOLLOWUPS: Record<number, { whatsapp: string; emailSubject: string; emailBody: string }> = {
+  2: {
+    whatsapp:
+      "Bonjour {contact}, c'est {commercial} de GLAM lighting. Avez-vous pu regarder la présentation que je vous ai envoyée ? Je reste disponible pour toute question. Notre espace professionnel : " + PROS,
+    emailSubject: "Suite à notre échange, GLAM lighting",
+    emailBody:
+      "Bonjour {contact},\n\nAvez-vous pu regarder la présentation que je vous ai envoyée ? Je reste disponible pour toute question sur nos collections ou nos conditions professionnelles.\n\nNotre espace professionnel : " + PROS + "\n\nBien cordialement,\n{commercial}\nGLAM lighting\n{tel}",
+  },
+  7: {
+    whatsapp:
+      "Bonjour {contact}, {commercial} de GLAM lighting. Je reviens vers vous au sujet de votre projet : souhaitez-vous que je vous prépare une sélection de luminaires ou un devis ?",
+    emailSubject: "Votre projet d'éclairage, GLAM lighting",
+    emailBody:
+      "Bonjour {contact},\n\nJe reviens vers vous au sujet de votre projet. Souhaitez-vous que je vous prépare une sélection de luminaires ou un devis ? Il me suffit de quelques informations sur les espaces à éclairer.\n\nBien cordialement,\n{commercial}\nGLAM lighting\n{tel}",
+  },
+  15: {
+    whatsapp:
+      "Bonjour {contact}, {commercial} de GLAM lighting. Si votre projet avance, je peux vous recevoir au showroom de l'Agdal (20, rue du 16 Novembre), du lundi au samedi de 9h30 à 19h, pour voir les pièces en vrai. Quel jour vous arrangerait ?",
+    emailSubject: "Une visite au showroom de l'Agdal ?",
+    emailBody:
+      "Bonjour {contact},\n\nSi votre projet avance, je serais ravi(e) de vous recevoir au showroom de l'Agdal, 20, rue du 16 Novembre, du lundi au samedi de 9h30 à 19h, pour voir les pièces en vrai. Quel jour vous arrangerait ?\n\nBien cordialement,\n{commercial}\nGLAM lighting\n{tel}",
+  },
+  30: {
+    whatsapp:
+      "Bonjour {contact}, {commercial} de GLAM lighting. Je ne veux pas vous déranger davantage : je vous laisse mon numéro ({tel}) pour le jour où vous aurez un projet d'éclairage. Au plaisir de vous recevoir.",
+    emailSubject: "Je reste à votre disposition, GLAM lighting",
+    emailBody:
+      "Bonjour {contact},\n\nJe ne veux pas vous déranger davantage. Je reste à votre disposition le jour où vous aurez un projet d'éclairage : vous pouvez me joindre au {tel}.\n\nAu plaisir de vous recevoir,\n{commercial}\nGLAM lighting",
+  },
+};
