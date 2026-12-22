@@ -12,7 +12,7 @@ export const settingsFn = createServerFn({ method: "GET" }).handler(async () => 
     companySettings(),
     first<{ products: number; stock: number; sales: number; contacts: number; users: number; media: number }>(
       `SELECT (SELECT COUNT(*) FROM product_overrides) AS products, (SELECT COUNT(*) FROM stock_items) AS stock, (SELECT COUNT(*) FROM sales) AS sales,
-              (SELECT COUNT(*) FROM contacts) AS contacts, (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM journal_media) AS media`,
+              (SELECT COUNT(*) FROM contacts WHERE merged_into IS NULL) AS contacts, (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM journal_media) AS media`,
     ),
     first<{ value: string }>("SELECT value FROM settings WHERE key = 'cron_last_run'"),
     recentHealth(),

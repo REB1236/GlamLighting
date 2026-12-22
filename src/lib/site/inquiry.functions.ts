@@ -119,7 +119,7 @@ export const submitInquiryFn = createServerFn({ method: "POST" })
     let contactId: number | null = null;
     try {
       const existing = await all<{ id: number; phone: string | null; email: string | null }>(
-        "SELECT id, phone, email FROM contacts WHERE email = ? OR phone IS NOT NULL ORDER BY id DESC LIMIT 5000",
+        "SELECT id, phone, email FROM contacts WHERE merged_into IS NULL AND (email = ? OR phone IS NOT NULL) ORDER BY id DESC LIMIT 5000",
         email ?? "",
       );
       const match = existing.find((c) => (email && c.email === email) || (phoneKey && c.phone && digits(c.phone) === phoneKey));

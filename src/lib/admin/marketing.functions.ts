@@ -14,14 +14,14 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
 export const campaignsFn = createServerFn({ method: "GET" }).handler(async () => {
   await requireStaff("marketing");
   const rows = await all<{ id: number; name: string; channel: string; status: string; starts_at: string | null; ends_at: string | null; budget: number | null; spent: number | null; goal: string | null; notes: string | null; contacts: number; clients: number; sales: number | null }>(
-    `SELECT c.*, (SELECT COUNT(*) FROM contacts k WHERE k.campaign_id = c.id) AS contacts,
-            (SELECT COUNT(*) FROM contacts k WHERE k.campaign_id = c.id AND k.status = 'client') AS clients,
+    `SELECT c.*, (SELECT COUNT(*) FROM contacts k WHERE k.campaign_id = c.id AND k.merged_into IS NULL) AS contacts,
+            (SELECT COUNT(*) FROM contacts k WHERE k.campaign_id = c.id AND k.status = 'client' AND k.merged_into IS NULL) AS clients,
             (SELECT SUM(s.total_ttc) FROM sales s JOIN contacts k ON k.id = s.contact_id WHERE k.campaign_id = c.id AND s.status NOT IN ('annulee','transfert')
                AND (c.starts_at IS NULL OR s.sold_at >= c.starts_at)) AS sales
      FROM campaigns c ORDER BY COALESCE(c.starts_at, c.created_at) DESC`,
   );
   const sources = await all<{ source: string | null; n: number; clients: number }>(
-    "SELECT source, COUNT(*) AS n, SUM(CASE WHEN status = 'client' THEN 1 ELSE 0 END) AS clients FROM contacts GROUP BY source ORDER BY n DESC",
+    "SELECT source, COUNT(*) AS n, SUM(CASE WHEN status = 'client' THEN 1 ELSE 0 END) AS clients FROM contacts WHERE merged_into IS NULL GROUP BY source ORDER BY n DESC",
   );
   const newsletter = await first<{ n: number }>("SELECT COUNT(*) AS n FROM newsletter_subscribers WHERE unsubscribed_at IS NULL").catch(() => null);
   return { newsletter: newsletter?.n ?? null, rows, sources };

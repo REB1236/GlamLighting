@@ -150,7 +150,7 @@ export const erpImportFn = createServerFn({ method: "POST" })
         stmts.push({
           args: [`CMD-${o.ext}`, day, o.client ?? null, o.client_id ?? null, payment(o.pay), st, disc, total, paid, o.ext, o.showroom ?? null, o.seller ?? null, o.status ?? null, o.inv ?? null, o.avoir ?? null, o.client_id ?? null],
           sql: `INSERT INTO sales (number, sold_at, customer_name, client_ext, channel, payment, status, delivery, discount, total_ttc, paid, source, ext_id, showroom, seller, erp_status, invoice_no, credit_ttc, contact_id)
-                VALUES (?, ?, ?, ?, 'showroom', ?, ?, 'livree', ?, ?, ?, 'erp', ?, ?, ?, ?, ?, ?, (SELECT id FROM contacts WHERE ext_id = ?))
+                VALUES (?, ?, ?, ?, 'showroom', ?, ?, 'livree', ?, ?, ?, 'erp', ?, ?, ?, ?, ?, ?, (SELECT COALESCE(merged_into, id) FROM contacts WHERE ext_id = ?))
                 ON CONFLICT(ext_id) DO UPDATE SET sold_at = excluded.sold_at, customer_name = excluded.customer_name, client_ext = excluded.client_ext,
                   payment = CASE WHEN sales.status_locked = 1 THEN sales.payment ELSE excluded.payment END, status = CASE WHEN sales.status = 'transfert' OR sales.status_locked = 1 OR sales.pay_synced = 1 THEN sales.status ELSE excluded.status END, discount = excluded.discount, total_ttc = excluded.total_ttc, paid = CASE WHEN sales.status = 'transfert' OR sales.status_locked = 1 OR sales.pay_synced = 1 THEN sales.paid ELSE excluded.paid END,
                   showroom = excluded.showroom, seller = excluded.seller, erp_status = excluded.erp_status, invoice_no = excluded.invoice_no,
@@ -234,7 +234,7 @@ export const erpFinalizeFn = createServerFn({ method: "POST" })
     assertSameOrigin();
     const me = await requireStaff("settings", "edit");
     await batch([
-      { args: [], sql: "UPDATE sales SET contact_id = (SELECT c.id FROM contacts c WHERE c.ext_id = sales.client_ext) WHERE contact_id IS NULL AND client_ext IS NOT NULL" },
+      { args: [], sql: "UPDATE sales SET contact_id = (SELECT COALESCE(c.merged_into, c.id) FROM contacts c WHERE c.ext_id = sales.client_ext) WHERE contact_id IS NULL AND client_ext IS NOT NULL" },
       { args: [], sql: "UPDATE contacts SET status = 'client' WHERE status != 'client' AND id IN (SELECT contact_id FROM sales WHERE status NOT IN ('annulee','transfert') AND contact_id IS NOT NULL)" },
       { args: [data.kind, data.file, data.rows, data.created, data.updated, data.skipped, me.id], sql: "INSERT INTO erp_imports (kind, file, rows, created, updated, skipped, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)" },
     ]);

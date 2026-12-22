@@ -177,7 +177,7 @@ export const importFn = createServerFn({ method: "POST" })
         if (!fn && !ln && !co) continue;
         const email = r.email?.trim().toLowerCase() || null;
         const phone = r.phone?.trim() || null;
-        const dup = email || phone ? await first<{ id: number }>("SELECT id FROM contacts WHERE (? IS NOT NULL AND email = ?) OR (? IS NOT NULL AND phone = ?) LIMIT 1", email, email, phone, phone) : null;
+        const dup = email || phone ? await first<{ id: number }>("SELECT COALESCE(merged_into, id) AS id FROM contacts WHERE (? IS NOT NULL AND email = ?) OR (? IS NOT NULL AND phone = ?) LIMIT 1", email, email, phone, phone) : null;
         if (dup) {
           await run(
             "UPDATE contacts SET first_name = COALESCE(first_name, ?), last_name = COALESCE(last_name, ?), company = COALESCE(company, ?), city = COALESCE(city, ?), updated_at = datetime('now') WHERE id = ?",
@@ -264,7 +264,7 @@ export const exportFn = createServerFn({ method: "GET" })
     if (data.type === "contacts")
       return all<Record<string, string | number | null>>(
         `SELECT first_name AS "Prénom", last_name AS "Nom", company AS "Société", kind AS "Type", email AS "E-mail", phone AS "Téléphone", city AS "Ville",
-         source AS "Source", status AS "Statut", notes AS "Notes", created_at AS "Créé le" FROM contacts ORDER BY id`,
+         source AS "Source", status AS "Statut", notes AS "Notes", created_at AS "Créé le" FROM contacts WHERE merged_into IS NULL ORDER BY id`,
       );
     if (data.type === "achats")
       return costs

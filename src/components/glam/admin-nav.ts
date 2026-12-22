@@ -34,6 +34,7 @@ export const ADMIN_MENU: MenuEntry[] = [
       ["/pro/admin/demandes-site", "Demandes du site"],
       ["/pro/admin/prospection", "Prospection"],
       ["/pro/admin/crm", "Contacts et prospects"],
+      ["/pro/admin/doublons", "Doublons"],
       ["/pro/admin/relances", "Relances"],
       ["/pro/admin/comptes", "Comptes pros"],
       ["/pro/admin/conseillers", "Conseillers"],

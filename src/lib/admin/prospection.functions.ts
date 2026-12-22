@@ -572,7 +572,7 @@ export const prospectsFromCrmFn = createServerFn({ method: "POST" })
     const marks = data.kinds.map(() => "?").join(",");
     const rows = await all<{ id: number; owner_id: number | null }>(
       `SELECT c.id, c.owner_id FROM contacts c
-       WHERE c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
+       WHERE c.merged_into IS NULL AND c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
          AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.contact_id = c.id)
          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.contact_id = c.id AND s.status NOT IN ('annulee','transfert') AND s.sold_at >= date('now', ?))`,
       ...data.kinds,
@@ -732,7 +732,7 @@ const DORMANT = `WITH b AS (
       CASE WHEN ${REAL_EMAIL} THEN c.email END AS email, c.city,
       COALESCE(b.n, 0) AS n, COALESCE(b.total, 0) AS total, b.first_at, b.last_at
     FROM contacts c LEFT JOIN b ON b.contact_id = c.id
-    WHERE c.kind != 'particulier' AND c.status != 'inactif' AND (c.status = 'client' OR b.n > 0)
+    WHERE c.merged_into IS NULL AND c.kind != 'particulier' AND c.status != 'inactif' AND (c.status = 'client' OR b.n > 0)
       AND (b.last_at IS NULL OR b.last_at < date('now', '-12 months'))
       AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
   )`;

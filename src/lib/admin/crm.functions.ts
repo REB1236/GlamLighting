@@ -53,7 +53,7 @@ export const contactsFn = createServerFn({ method: "GET" })
     const orderBy = ORDER[data.sort ?? ""] ?? ORDER.recent;
     const q = (data.q ?? "").trim().toLowerCase();
     const like = q ? `%${q}%` : null;
-    const where = `WHERE (? IS NULL OR c.status = ?) AND (? IS NULL OR c.kind = ?)
+    const where = `WHERE c.merged_into IS NULL AND (? IS NULL OR c.status = ?) AND (? IS NULL OR c.kind = ?)
        AND (? IS NULL OR lower(COALESCE(c.first_name, '') || ' ' || COALESCE(c.last_name, '') || ' ' || COALESCE(c.company, '') || ' ' || COALESCE(c.email, '') || ' ' || COALESCE(c.phone, '') || ' ' || COALESCE(c.city, '')) LIKE ?)`;
     const args = [data.status ?? null, data.status ?? null, data.kind ?? null, data.kind ?? null, like, like];
     const page = data.page ?? 1;
@@ -69,7 +69,7 @@ export const contactsFn = createServerFn({ method: "GET" })
         ...args, PAGE, (page - 1) * PAGE,
       ),
       first<{ n: number }>(`SELECT COUNT(*) AS n FROM contacts c ${where}`, ...args),
-      all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM contacts GROUP BY status"),
+      all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM contacts WHERE merged_into IS NULL GROUP BY status"),
     ]);
     return {
       counts: Object.fromEntries(counts.map((c) => [c.status, c.n])) as Record<string, number>,
@@ -89,7 +89,7 @@ export const contactFn = createServerFn({ method: "GET" })
     );
     const campaigns = await all<{ id: number; name: string }>("SELECT id, name FROM campaigns ORDER BY id DESC LIMIT 50");
     if (!data.id) return { campaigns, contact: null, me: me.id, notes: [], sales: [], team };
-    const contact = await first<ContactRow & { tags: string | null; notes: string | null; campaign_id: number | null; created_at: string }>(
+    const contact = await first<ContactRow & { tags: string | null; notes: string | null; campaign_id: number | null; created_at: string; merged_into: number | null }>(
       "SELECT c.*, NULL AS owner, NULL AS next_due, NULL AS sales_total FROM contacts c WHERE c.id = ?",
       data.id,
     );

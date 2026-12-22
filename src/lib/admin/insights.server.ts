@@ -217,7 +217,7 @@ export async function businessSnapshot(role: string) {
        FROM stock_items GROUP BY 1 ORDER BY pieces DESC LIMIT 15`,
     ),
     all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM quotes GROUP BY status"),
-    all<{ kind: string; status: string; source: string | null; n: number }>("SELECT kind, status, source, COUNT(*) AS n FROM contacts GROUP BY 1,2,3"),
+    all<{ kind: string; status: string; source: string | null; n: number }>("SELECT kind, status, source, COUNT(*) AS n FROM contacts WHERE merged_into IS NULL GROUP BY 1,2,3"),
     costs ? all<{ category: string; v: number }>("SELECT category, SUM(amount) AS v FROM expenses WHERE spent_at >= date('now','-365 days') GROUP BY 1") : Promise.resolve([]),
   ]);
   return {

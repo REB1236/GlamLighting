@@ -57,6 +57,7 @@ import { Route as ProEspaceAdminDemandesRouteImport } from './routes/pro/_espace
 import { Route as ProEspaceAdminDemandesSiteRouteImport } from './routes/pro/_espace/admin/demandes-site'
 import { Route as ProEspaceAdminDepensesRouteImport } from './routes/pro/_espace/admin/depenses'
 import { Route as ProEspaceAdminDocumentsRouteImport } from './routes/pro/_espace/admin/documents'
+import { Route as ProEspaceAdminDoublonsRouteImport } from './routes/pro/_espace/admin/doublons'
 import { Route as ProEspaceAdminFinanceRouteImport } from './routes/pro/_espace/admin/finance'
 import { Route as ProEspaceAdminFournisseursRouteImport } from './routes/pro/_espace/admin/fournisseurs'
 import { Route as ProEspaceAdminIaRouteImport } from './routes/pro/_espace/admin/ia'
@@ -350,6 +351,11 @@ const ProEspaceAdminDepensesRoute = ProEspaceAdminDepensesRouteImport.update({
 const ProEspaceAdminDocumentsRoute = ProEspaceAdminDocumentsRouteImport.update({
   id: '/documents',
   path: '/documents',
+  getParentRoute: () => ProEspaceAdminRoute,
+} as any)
+const ProEspaceAdminDoublonsRoute = ProEspaceAdminDoublonsRouteImport.update({
+  id: '/doublons',
+  path: '/doublons',
   getParentRoute: () => ProEspaceAdminRoute,
 } as any)
 const ProEspaceAdminFinanceRoute = ProEspaceAdminFinanceRouteImport.update({
@@ -676,6 +682,7 @@ export interface FileRoutesByFullPath {
   '/pro/admin/demandes-site': typeof ProEspaceAdminDemandesSiteRoute
   '/pro/admin/depenses': typeof ProEspaceAdminDepensesRoute
   '/pro/admin/documents': typeof ProEspaceAdminDocumentsRoute
+  '/pro/admin/doublons': typeof ProEspaceAdminDoublonsRoute
   '/pro/admin/finance': typeof ProEspaceAdminFinanceRoute
   '/pro/admin/fournisseurs': typeof ProEspaceAdminFournisseursRoute
   '/pro/admin/ia': typeof ProEspaceAdminIaRoute
@@ -775,6 +782,7 @@ export interface FileRoutesByTo {
   '/pro/admin/demandes-site': typeof ProEspaceAdminDemandesSiteRoute
   '/pro/admin/depenses': typeof ProEspaceAdminDepensesRoute
   '/pro/admin/documents': typeof ProEspaceAdminDocumentsRoute
+  '/pro/admin/doublons': typeof ProEspaceAdminDoublonsRoute
   '/pro/admin/finance': typeof ProEspaceAdminFinanceRoute
   '/pro/admin/fournisseurs': typeof ProEspaceAdminFournisseursRoute
   '/pro/admin/ia': typeof ProEspaceAdminIaRoute
@@ -877,6 +885,7 @@ export interface FileRoutesById {
   '/pro/_espace/admin/demandes-site': typeof ProEspaceAdminDemandesSiteRoute
   '/pro/_espace/admin/depenses': typeof ProEspaceAdminDepensesRoute
   '/pro/_espace/admin/documents': typeof ProEspaceAdminDocumentsRoute
+  '/pro/_espace/admin/doublons': typeof ProEspaceAdminDoublonsRoute
   '/pro/_espace/admin/finance': typeof ProEspaceAdminFinanceRoute
   '/pro/_espace/admin/fournisseurs': typeof ProEspaceAdminFournisseursRoute
   '/pro/_espace/admin/ia': typeof ProEspaceAdminIaRoute
@@ -980,6 +989,7 @@ export interface FileRouteTypes {
     | '/pro/admin/demandes-site'
     | '/pro/admin/depenses'
     | '/pro/admin/documents'
+    | '/pro/admin/doublons'
     | '/pro/admin/finance'
     | '/pro/admin/fournisseurs'
     | '/pro/admin/ia'
@@ -1079,6 +1089,7 @@ export interface FileRouteTypes {
     | '/pro/admin/demandes-site'
     | '/pro/admin/depenses'
     | '/pro/admin/documents'
+    | '/pro/admin/doublons'
     | '/pro/admin/finance'
     | '/pro/admin/fournisseurs'
     | '/pro/admin/ia'
@@ -1180,6 +1191,7 @@ export interface FileRouteTypes {
     | '/pro/_espace/admin/demandes-site'
     | '/pro/_espace/admin/depenses'
     | '/pro/_espace/admin/documents'
+    | '/pro/_espace/admin/doublons'
     | '/pro/_espace/admin/finance'
     | '/pro/_espace/admin/fournisseurs'
     | '/pro/_espace/admin/ia'
@@ -1606,6 +1618,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProEspaceAdminDocumentsRouteImport
       parentRoute: typeof ProEspaceAdminRoute
     }
+    '/pro/_espace/admin/doublons': {
+      id: '/pro/_espace/admin/doublons'
+      path: '/doublons'
+      fullPath: '/pro/admin/doublons'
+      preLoaderRoute: typeof ProEspaceAdminDoublonsRouteImport
+      parentRoute: typeof ProEspaceAdminRoute
+    }
     '/pro/_espace/admin/finance': {
       id: '/pro/_espace/admin/finance'
       path: '/finance'
@@ -1975,6 +1994,7 @@ interface ProEspaceAdminRouteChildren {
   ProEspaceAdminDemandesSiteRoute: typeof ProEspaceAdminDemandesSiteRoute
   ProEspaceAdminDepensesRoute: typeof ProEspaceAdminDepensesRoute
   ProEspaceAdminDocumentsRoute: typeof ProEspaceAdminDocumentsRoute
+  ProEspaceAdminDoublonsRoute: typeof ProEspaceAdminDoublonsRoute
   ProEspaceAdminFinanceRoute: typeof ProEspaceAdminFinanceRoute
   ProEspaceAdminFournisseursRoute: typeof ProEspaceAdminFournisseursRoute
   ProEspaceAdminIaRoute: typeof ProEspaceAdminIaRoute
@@ -2029,6 +2049,7 @@ const ProEspaceAdminRouteChildren: ProEspaceAdminRouteChildren = {
   ProEspaceAdminDemandesSiteRoute: ProEspaceAdminDemandesSiteRoute,
   ProEspaceAdminDepensesRoute: ProEspaceAdminDepensesRoute,
   ProEspaceAdminDocumentsRoute: ProEspaceAdminDocumentsRoute,
+  ProEspaceAdminDoublonsRoute: ProEspaceAdminDoublonsRoute,
   ProEspaceAdminFinanceRoute: ProEspaceAdminFinanceRoute,
   ProEspaceAdminFournisseursRoute: ProEspaceAdminFournisseursRoute,
   ProEspaceAdminIaRoute: ProEspaceAdminIaRoute,

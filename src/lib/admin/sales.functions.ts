@@ -205,7 +205,7 @@ export const contactSearchFn = createServerFn({ method: "GET" })
     if (!words.length) return [];
     const cond = words.map(() => "lower(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '') || ' ' || COALESCE(company, '') || ' ' || COALESCE(phone, '')) LIKE ?").join(" AND ");
     return all<{ id: number; first_name: string | null; last_name: string | null; company: string | null; phone: string | null; city: string | null }>(
-      `SELECT id, first_name, last_name, company, phone, city FROM contacts WHERE ${cond} ORDER BY updated_at DESC LIMIT 12`,
+      `SELECT id, first_name, last_name, company, phone, city FROM contacts WHERE merged_into IS NULL AND (${cond}) ORDER BY updated_at DESC LIMIT 12`,
       ...words.map((w) => `%${w}%`),
     );
   });

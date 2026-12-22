@@ -36,6 +36,15 @@ function ContactPage() {
           </Link>
         ) : null}
       </PageHead>
+      {c?.merged_into ? (
+        <Notice tone="error">
+          Cette fiche est un doublon, fusionné dans une autre fiche.{" "}
+          <Link params={{ id: String(c.merged_into) }} to="/pro/admin/crm/$id">
+            Ouvrir la fiche principale
+          </Link>
+          . La fusion peut être annulée depuis CRM, onglet Doublons.
+        </Notice>
+      ) : null}
       <ReadOnlyNote show={!edit} />
       <div className="pro-grid-2">
         <section className="pro-panel">
