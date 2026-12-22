@@ -95,6 +95,8 @@ export function assertSameOrigin() {
 }
 
 export async function createSession(userId: number) {
+  // Every way in counts as a login (form, invitation, new password), so "last login" is never left empty.
+  await run("UPDATE users SET last_login_at = datetime('now') WHERE id = ?", userId);
   const token = randomHex(32);
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
   await run(
