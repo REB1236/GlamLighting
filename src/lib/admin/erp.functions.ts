@@ -4,6 +4,7 @@ import { z } from "zod";
 import { assertSameOrigin, audit, requireStaff } from "../pro/auth.server";
 import { all, batch, first } from "../pro/db.server";
 import { companySettings } from "./settings.server";
+import { isPlaceholderEmail } from "./placeholder-email";
 
 // Long texts from the old software are cut rather than refused: one long cell must not stop an import.
 const str = (max = 200) => z.string().transform((v) => v.slice(0, max)).nullish();
@@ -176,7 +177,7 @@ export const erpImportFn = createServerFn({ method: "POST" })
         const status = low(c.type) === "client" ? "client" : "prospect";
         const tags = ["erp", c.presc].filter(Boolean).join(", ");
         stmts.push({
-          args: [c.ext, contactKind(c), c.first ?? null, c.last ?? null, c.email ? c.email.toLowerCase() : null, c.phone ?? null, c.mobile ?? null, c.ice ?? null, contactSource(c.src), status, c.showroom ?? null, tags],
+          args: [c.ext, contactKind(c), c.first ?? null, c.last ?? null, c.email && !isPlaceholderEmail(c.email) ? c.email.toLowerCase() : null, c.phone ?? null, c.mobile ?? null, c.ice ?? null, contactSource(c.src), status, c.showroom ?? null, tags],
           sql: `INSERT INTO contacts (ext_id, kind, first_name, last_name, email, phone, mobile, ice, source, status, showroom, tags)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(ext_id) DO UPDATE SET kind = excluded.kind, first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email,
