@@ -6,6 +6,7 @@ import { all, batch, clean, first, ProError, run } from "../pro/db.server";
 import { mailReady, sendMail } from "../site/mail.server";
 import { CONTACT_KINDS, keysOf } from "./options";
 import { CALL_OUTCOMES, CHANNELS, FOLLOWUP_DAYS, MAX_ATTEMPTS, OPEN_STAGES, PROSPECT_STAGES, RECOVERY_SOURCE, SEQUENCE_STAGES } from "./prospection-options";
+import { clientScore } from "./score.server";
 import { fill, FOLLOWUPS, RECOVERY, SCRIPTS, segmentOf, STRATEGIC } from "./prospection-scripts";
 
 const id = z.number().int().positive();
@@ -229,6 +230,7 @@ export const prospectFn = createServerFn({ method: "GET" })
     const realEmail = p.email && !/@.*monlum/i.test(p.email) ? p.email : null;
     return {
       calls,
+      score: await clientScore(data.id),
       canEmail: mailReady() && Boolean(realEmail),
       purchases: {
         brands,
@@ -590,7 +592,7 @@ export const prospectsFromCrmFn = createServerFn({ method: "POST" })
     const marks = data.kinds.map(() => "?").join(",");
     const rows = await all<{ id: number; owner_id: number | null }>(
       `SELECT c.id, c.owner_id FROM contacts c
-       WHERE c.merged_into IS NULL AND c.strategic = 0 AND c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
+       WHERE c.merged_into IS NULL AND c.strategic = 0 AND c.internal = 0 AND c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
          AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.contact_id = c.id)
          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.contact_id = c.id AND s.status NOT IN ('annulee','transfert') AND s.sold_at >= date('now', ?))`,
       ...data.kinds,
@@ -764,7 +766,7 @@ const DORMANT = `WITH b AS (
       MIN(b.first_at) AS first_at, MAX(b.last_at) AS last_at,
       MIN(CASE WHEN c.company_contact_id IS NOT NULL THEN c.id END) AS rep,
       MAX(CASE WHEN c.kind != 'particulier' THEN 1 ELSE 0 END) AS pro,
-      MAX(CASE WHEN c.status = 'client' THEN 1 ELSE 0 END) AS is_client, MAX(c.direction_only) AS direction, MAX(c.strategic) AS strategic
+      MAX(CASE WHEN c.status = 'client' THEN 1 ELSE 0 END) AS is_client, MAX(c.direction_only) AS direction, MAX(c.strategic) AS strategic, MAX(c.internal) AS internal
     FROM contacts c LEFT JOIN b ON b.contact_id = c.id WHERE c.merged_into IS NULL GROUP BY 1
   ), d AS (
     SELECT r.id, grp.g, CASE WHEN r.kind = 'particulier' THEN co.kind ELSE r.kind END AS kind, r.first_name, r.last_name,
@@ -773,7 +775,7 @@ const DORMANT = `WITH b AS (
       CASE WHEN ${realMail("r")} THEN r.email WHEN ${realMail("co")} THEN co.email END AS email, COALESCE(r.city, co.city) AS city,
       grp.n, grp.total, grp.first_at, grp.last_at, CASE WHEN grp.rep IS NOT NULL THEN co.id END AS company_contact_id
     FROM grp JOIN contacts r ON r.id = COALESCE(grp.rep, grp.g) JOIN contacts co ON co.id = grp.g
-    WHERE grp.direction = 0 AND grp.strategic = 0 AND (grp.pro = 1 OR grp.total >= ${BIG_CLIENT}) AND r.status != 'inactif' AND co.status != 'inactif' AND (grp.is_client = 1 OR grp.n > 0)
+    WHERE grp.direction = 0 AND grp.strategic = 0 AND grp.internal = 0 AND (grp.pro = 1 OR grp.total >= ${BIG_CLIENT}) AND r.status != 'inactif' AND co.status != 'inactif' AND (grp.is_client = 1 OR grp.n > 0)
       AND (grp.last_at IS NULL OR grp.last_at < date('now', '-12 months'))
       AND (COALESCE(r.phone, co.phone, r.mobile, co.mobile) IS NOT NULL OR ${realMail("r")} OR ${realMail("co")})
   )`;

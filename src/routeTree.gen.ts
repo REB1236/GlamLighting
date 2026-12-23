@@ -75,6 +75,7 @@ import { Route as ProEspaceAdminProgrammeRouteImport } from './routes/pro/_espac
 import { Route as ProEspaceAdminRapportDuSoirRouteImport } from './routes/pro/_espace/admin/rapport-du-soir'
 import { Route as ProEspaceAdminRelancesRouteImport } from './routes/pro/_espace/admin/relances'
 import { Route as ProEspaceAdminRepriseRouteImport } from './routes/pro/_espace/admin/reprise'
+import { Route as ProEspaceAdminScoreRouteImport } from './routes/pro/_espace/admin/score'
 import { Route as ProEspaceAdminSeoRouteImport } from './routes/pro/_espace/admin/seo'
 import { Route as ProEspaceAdminSiteRouteImport } from './routes/pro/_espace/admin/site'
 import { Route as ProEspaceAdminTarifsRouteImport } from './routes/pro/_espace/admin/tarifs'
@@ -452,6 +453,11 @@ const ProEspaceAdminRepriseRoute = ProEspaceAdminRepriseRouteImport.update({
   path: '/reprise',
   getParentRoute: () => ProEspaceAdminRoute,
 } as any)
+const ProEspaceAdminScoreRoute = ProEspaceAdminScoreRouteImport.update({
+  id: '/score',
+  path: '/score',
+  getParentRoute: () => ProEspaceAdminRoute,
+} as any)
 const ProEspaceAdminSeoRoute = ProEspaceAdminSeoRouteImport.update({
   id: '/seo',
   path: '/seo',
@@ -714,6 +720,7 @@ export interface FileRoutesByFullPath {
   '/pro/admin/rapport-du-soir': typeof ProEspaceAdminRapportDuSoirRoute
   '/pro/admin/relances': typeof ProEspaceAdminRelancesRoute
   '/pro/admin/reprise': typeof ProEspaceAdminRepriseRoute
+  '/pro/admin/score': typeof ProEspaceAdminScoreRoute
   '/pro/admin/seo': typeof ProEspaceAdminSeoRoute
   '/pro/admin/site': typeof ProEspaceAdminSiteRoute
   '/pro/admin/tarifs': typeof ProEspaceAdminTarifsRoute
@@ -816,6 +823,7 @@ export interface FileRoutesByTo {
   '/pro/admin/rapport-du-soir': typeof ProEspaceAdminRapportDuSoirRoute
   '/pro/admin/relances': typeof ProEspaceAdminRelancesRoute
   '/pro/admin/reprise': typeof ProEspaceAdminRepriseRoute
+  '/pro/admin/score': typeof ProEspaceAdminScoreRoute
   '/pro/admin/seo': typeof ProEspaceAdminSeoRoute
   '/pro/admin/site': typeof ProEspaceAdminSiteRoute
   '/pro/admin/tarifs': typeof ProEspaceAdminTarifsRoute
@@ -921,6 +929,7 @@ export interface FileRoutesById {
   '/pro/_espace/admin/rapport-du-soir': typeof ProEspaceAdminRapportDuSoirRoute
   '/pro/_espace/admin/relances': typeof ProEspaceAdminRelancesRoute
   '/pro/_espace/admin/reprise': typeof ProEspaceAdminRepriseRoute
+  '/pro/_espace/admin/score': typeof ProEspaceAdminScoreRoute
   '/pro/_espace/admin/seo': typeof ProEspaceAdminSeoRoute
   '/pro/_espace/admin/site': typeof ProEspaceAdminSiteRoute
   '/pro/_espace/admin/tarifs': typeof ProEspaceAdminTarifsRoute
@@ -1027,6 +1036,7 @@ export interface FileRouteTypes {
     | '/pro/admin/rapport-du-soir'
     | '/pro/admin/relances'
     | '/pro/admin/reprise'
+    | '/pro/admin/score'
     | '/pro/admin/seo'
     | '/pro/admin/site'
     | '/pro/admin/tarifs'
@@ -1129,6 +1139,7 @@ export interface FileRouteTypes {
     | '/pro/admin/rapport-du-soir'
     | '/pro/admin/relances'
     | '/pro/admin/reprise'
+    | '/pro/admin/score'
     | '/pro/admin/seo'
     | '/pro/admin/site'
     | '/pro/admin/tarifs'
@@ -1233,6 +1244,7 @@ export interface FileRouteTypes {
     | '/pro/_espace/admin/rapport-du-soir'
     | '/pro/_espace/admin/relances'
     | '/pro/_espace/admin/reprise'
+    | '/pro/_espace/admin/score'
     | '/pro/_espace/admin/seo'
     | '/pro/_espace/admin/site'
     | '/pro/_espace/admin/tarifs'
@@ -1770,6 +1782,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProEspaceAdminRepriseRouteImport
       parentRoute: typeof ProEspaceAdminRoute
     }
+    '/pro/_espace/admin/score': {
+      id: '/pro/_espace/admin/score'
+      path: '/score'
+      fullPath: '/pro/admin/score'
+      preLoaderRoute: typeof ProEspaceAdminScoreRouteImport
+      parentRoute: typeof ProEspaceAdminRoute
+    }
     '/pro/_espace/admin/seo': {
       id: '/pro/_espace/admin/seo'
       path: '/seo'
@@ -2052,6 +2071,7 @@ interface ProEspaceAdminRouteChildren {
   ProEspaceAdminRapportDuSoirRoute: typeof ProEspaceAdminRapportDuSoirRoute
   ProEspaceAdminRelancesRoute: typeof ProEspaceAdminRelancesRoute
   ProEspaceAdminRepriseRoute: typeof ProEspaceAdminRepriseRoute
+  ProEspaceAdminScoreRoute: typeof ProEspaceAdminScoreRoute
   ProEspaceAdminSeoRoute: typeof ProEspaceAdminSeoRoute
   ProEspaceAdminSiteRoute: typeof ProEspaceAdminSiteRoute
   ProEspaceAdminTarifsRoute: typeof ProEspaceAdminTarifsRoute
@@ -2109,6 +2129,7 @@ const ProEspaceAdminRouteChildren: ProEspaceAdminRouteChildren = {
   ProEspaceAdminRapportDuSoirRoute: ProEspaceAdminRapportDuSoirRoute,
   ProEspaceAdminRelancesRoute: ProEspaceAdminRelancesRoute,
   ProEspaceAdminRepriseRoute: ProEspaceAdminRepriseRoute,
+  ProEspaceAdminScoreRoute: ProEspaceAdminScoreRoute,
   ProEspaceAdminSeoRoute: ProEspaceAdminSeoRoute,
   ProEspaceAdminSiteRoute: ProEspaceAdminSiteRoute,
   ProEspaceAdminTarifsRoute: ProEspaceAdminTarifsRoute,

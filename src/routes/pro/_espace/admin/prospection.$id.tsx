@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { mad } from "@/components/glam/admin-ui";
 import { Badge, fmtDate, Notice, PageHead, useAction } from "@/components/glam/pro-ui";
+import { ScorePanel } from "@/components/glam/score-ui";
 import { kindLabel, outcomeLabel, prospectName, stageLabel, stepLabel, telLink, waLink, whatsappNumber } from "@/components/glam/prospection-ui";
 import { logCallFn, prospectFn, prospectionQueueFn, saveProspectFn, sendFollowupFn } from "@/lib/admin/prospection.functions";
 import { CALL_OUTCOMES, CHANNELS, PROSPECT_STAGES } from "@/lib/admin/prospection-options";
@@ -205,6 +206,7 @@ function CallCard() {
             </p>
           </section>
 
+          {d.score ? <ScorePanel score={d.score} /> : null}
           {buys.n || d.recovery ? (
             <section className="pro-panel">
               <h2 className="pro-h2">Déjà client chez GLAM</h2>

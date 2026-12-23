@@ -39,6 +39,7 @@ export const ADMIN_MENU: MenuEntry[] = [
     tabs: [
       { area: "crm", href: "/pro/admin/demandes-site", label: "Demandes du site" },
       { area: "crm", href: "/pro/admin/crm", label: "Contacts" },
+      { area: "crm", href: "/pro/admin/score", label: "Score" },
       { area: "crm", href: "/pro/admin/relances", label: "Relances" },
       { area: "crm", href: "/pro/admin/comptes", label: "Comptes pros", roles: ["admin", "direction"] },
       { area: "crm", href: "/pro/admin/doublons", label: "Doublons", roles: ["admin"] },

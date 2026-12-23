@@ -3,7 +3,9 @@ import { useState } from "react";
 
 import { mad, Options, ReadOnlyNote } from "@/components/glam/admin-ui";
 import { CompanyBlock } from "@/components/glam/company-block";
+import { ScorePanel } from "@/components/glam/score-ui";
 import { setDirectionFn } from "@/lib/admin/direction.functions";
+import { setInternalFn } from "@/lib/admin/score.functions";
 import { Badge, fmtDate, formValues, Notice, PageHead, useAction, whatsappLink } from "@/components/glam/pro-ui";
 import { addContactNoteFn, contactFn, contactName, deleteContactFn, saveContactFn, setNoteDoneFn } from "@/lib/admin/crm.functions";
 import { CONTACT_KINDS, CONTACT_SOURCES, CONTACT_STATUS, NOTE_KINDS, SALE_STATUS } from "@/lib/admin/options";
@@ -51,7 +53,7 @@ function ContactPage() {
         <Notice tone="error">Client stratégique mis de côté : il reste client, mais il n'apparaît dans aucune liste d'appels. Ne le démarchez pas.</Notice>
       ) : null}
       <ReadOnlyNote show={!edit} />
-      {c && me.user.role === "admin" ? <DirectionBox id={c.id} on={Boolean(c.strategic)} /> : null}
+      {c && me.user.role === "admin" ? <DirectionBox id={c.id} internal={Boolean(c.internal)} on={Boolean(c.strategic)} /> : null}
       <div className="pro-grid-2">
         <section className="pro-panel">
           {c && (!c.direction_only || me.user.role === "admin") ? (
@@ -264,6 +266,7 @@ function ContactPage() {
                 <p className="pro-muted">Aucun échange noté.</p>
               )}
             </section>
+            {d.score ? <ScorePanel score={d.score} /> : null}
             <CompanyBlock
               contactId={c.id}
               edit={edit}
@@ -299,7 +302,7 @@ function ContactPage() {
   );
 }
 
-function DirectionBox({ id, on }: { id: number; on: boolean }) {
+function DirectionBox({ id, internal, on }: { id: number; internal: boolean; on: boolean }) {
   const { act, busy, error } = useAction();
   return (
     <div style={{ marginBottom: "1rem" }}>
@@ -309,6 +312,11 @@ function DirectionBox({ id, on }: { id: number; on: boolean }) {
         stratégique ou sensible
       </label>{" "}
       {on ? <Link to="/pro/admin/prospection/strategiques">Voir et activer</Link> : null}
+      <br />
+      <label>
+        <input checked={internal} disabled={busy} onChange={(e) => void act(() => setInternalFn({ data: { id, on: e.target.checked } }))} type="checkbox" /> Client interne
+        (nos sociétés, famille) : pas de score, pas de liste d'appels
+      </label>
     </div>
   );
 }
