@@ -90,7 +90,7 @@ export const contactFn = createServerFn({ method: "GET" })
     );
     const campaigns = await all<{ id: number; name: string }>("SELECT id, name FROM campaigns ORDER BY id DESC LIMIT 50");
     if (!data.id) return { campaigns, contact: null, links: { company: null, companySales: [], people: [] }, me: me.id, notes: [], sales: [], team };
-    const contact = await first<ContactRow & { tags: string | null; notes: string | null; campaign_id: number | null; created_at: string; merged_into: number | null }>(
+    const contact = await first<ContactRow & { tags: string | null; notes: string | null; campaign_id: number | null; created_at: string; merged_into: number | null; direction_only: number; strategic: number }>(
       "SELECT c.*, NULL AS owner, NULL AS next_due, NULL AS sales_total FROM contacts c WHERE c.id = ?",
       data.id,
     );
@@ -216,7 +216,7 @@ export const followUpsFn = createServerFn({ method: "GET" }).handler(async () =>
     all<{ id: number; contact_id: number; kind: string; body: string; due_at: string; first_name: string | null; last_name: string | null; company: string | null; phone: string | null; author: string | null }>(
       `SELECT n.id, n.contact_id, n.kind, n.body, n.due_at, c.first_name, c.last_name, c.company, c.phone, u.first_name || ' ' || u.last_name AS author
        FROM contact_notes n JOIN contacts c ON c.id = n.contact_id LEFT JOIN users u ON u.id = c.owner_id
-       WHERE n.done = 0 AND n.due_at IS NOT NULL ORDER BY n.due_at`,
+       WHERE NOT (c.direction_only = 1 AND n.body LIKE '[Prospection]%') AND n.done = 0 AND n.due_at IS NOT NULL ORDER BY n.due_at`,
     ),
     all<{ id: number; number: string; company: string; updated_at: string; status: string; total_ht: number | null }>(
       `SELECT q.id, q.number, c.name AS company, q.updated_at, q.status, q.total_ht FROM quotes q JOIN companies c ON c.id = q.company_id

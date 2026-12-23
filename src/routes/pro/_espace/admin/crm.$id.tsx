@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import { mad, Options, ReadOnlyNote } from "@/components/glam/admin-ui";
 import { CompanyBlock } from "@/components/glam/company-block";
+import { setDirectionFn } from "@/lib/admin/direction.functions";
 import { Badge, fmtDate, formValues, Notice, PageHead, useAction, whatsappLink } from "@/components/glam/pro-ui";
 import { addContactNoteFn, contactFn, contactName, deleteContactFn, saveContactFn, setNoteDoneFn } from "@/lib/admin/crm.functions";
 import { CONTACT_KINDS, CONTACT_SOURCES, CONTACT_STATUS, NOTE_KINDS, SALE_STATUS } from "@/lib/admin/options";
@@ -46,10 +47,14 @@ function ContactPage() {
           . La fusion peut être annulée depuis CRM, onglet Doublons.
         </Notice>
       ) : null}
+      {c?.direction_only ? (
+        <Notice tone="error">Client stratégique mis de côté : il reste client, mais il n'apparaît dans aucune liste d'appels. Ne le démarchez pas.</Notice>
+      ) : null}
       <ReadOnlyNote show={!edit} />
+      {c && me.user.role === "admin" ? <DirectionBox id={c.id} on={Boolean(c.strategic)} /> : null}
       <div className="pro-grid-2">
         <section className="pro-panel">
-          {c ? (
+          {c && (!c.direction_only || me.user.role === "admin") ? (
             <p className="ax-contact-actions">
               {c.phone ? <a href={`tel:${c.phone.replace(/\s/g, "")}`}>Appeler</a> : null}
               {wa ? (
@@ -291,5 +296,19 @@ function ContactPage() {
         ) : null}
       </div>
     </>
+  );
+}
+
+function DirectionBox({ id, on }: { id: number; on: boolean }) {
+  const { act, busy, error } = useAction();
+  return (
+    <div style={{ marginBottom: "1rem" }}>
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <label>
+        <input checked={on} disabled={busy} onChange={(e) => void act(() => setDirectionFn({ data: { ids: [id], on: e.target.checked } }))} type="checkbox" /> Client
+        stratégique ou sensible
+      </label>{" "}
+      {on ? <Link to="/pro/admin/prospection/strategiques">Voir et activer</Link> : null}
+    </div>
   );
 }

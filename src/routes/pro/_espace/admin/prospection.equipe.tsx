@@ -48,6 +48,11 @@ function Team() {
         <Link className="pro-btn" to="/pro/admin/prospection/recovery">
           Clients pros à relancer
         </Link>
+        {d.manager ? (
+          <Link className="pro-btn-line" to="/pro/admin/prospection/strategiques">
+            Clients stratégiques
+          </Link>
+        ) : null}
       </PageHead>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {msg ? <Notice tone="ok">{msg}</Notice> : null}

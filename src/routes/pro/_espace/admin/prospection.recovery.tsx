@@ -6,6 +6,7 @@ import { Kpi, mad } from "@/components/glam/admin-ui";
 import { fmtDate, Notice, PageHead, Pager, useAction } from "@/components/glam/pro-ui";
 import { kindLabel, prospectName, stageLabel } from "@/components/glam/prospection-ui";
 import { CONTACT_KINDS } from "@/lib/admin/options";
+import { setDirectionFn } from "@/lib/admin/direction.functions";
 import { recoveryAddFn, recoveryListFn } from "@/lib/admin/prospection.functions";
 
 const search = z.object({
@@ -58,6 +59,11 @@ function Recovery() {
         <Link className="pro-btn-line" to="/pro/admin/prospection">
           Mes appels du jour
         </Link>
+        {d.manager ? (
+          <Link className="pro-btn-line" to="/pro/admin/prospection/strategiques">
+            Clients stratégiques
+          </Link>
+        ) : null}
       </PageHead>
       {error ? <Notice tone="error">{error}</Notice> : null}
       {msg ? <Notice tone="ok">{msg}</Notice> : null}
@@ -123,6 +129,21 @@ function Recovery() {
                     Répartir entre {vendeurs.map((v) => v.name.split(" ")[0]).join(" et ")}
                   </button>
                 ) : null}
+                <button
+                  className="pro-btn-line"
+                  disabled={busy}
+                  onClick={() =>
+                    void act(() => setDirectionFn({ data: { ids: picked, on: true } })).then((r) => {
+                      if (r) {
+                        setMsg(`${picked.length} client(s) mis de côté dans les clients stratégiques.`);
+                        setPicked([]);
+                      }
+                    })
+                  }
+                  type="button"
+                >
+                  Mettre de côté (stratégique)
+                </button>
               </>
             ) : free.length ? (
               <button className="pro-btn-line" onClick={() => setPicked(free)} type="button">

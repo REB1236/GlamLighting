@@ -46,3 +46,6 @@ export const OPEN_STAGES = ["a_appeler", "a_rappeler", "interesse", "rdv", "devi
 
 /** After this many unanswered calls the prospect leaves the queue. */
 export const MAX_ATTEMPTS = 4;
+
+/** Source label of the strategic clients activated by an administrator. */
+export const STRATEGIC_SOURCE = "Client stratégique";

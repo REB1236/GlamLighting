@@ -99,7 +99,7 @@ function CallCard() {
   const useRelance = Boolean(d.relance) && !logged;
   const waText = useRelance && d.relance ? d.relance.whatsapp : s.whatsapp;
   const wa = waLink(waNumber, waText);
-  const followUp = (logged && SEND_AFTER.includes(logged)) || useRelance;
+  const followUp = !p.direction_only && ((logged && SEND_AFTER.includes(logged)) || useRelance);
 
   return (
     <>
@@ -109,6 +109,7 @@ function CallCard() {
         </Link>
       </PageHead>
 
+      {p.direction_only ? <Notice tone="error">Client stratégique mis de côté : ne l'appelez pas. Seul un administrateur peut l'activer.</Notice> : null}
       {p.do_not_contact ? <Notice tone="error">Ce contact a demandé à ne plus être appelé. Ne le contactez pas.</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
 
@@ -116,7 +117,7 @@ function CallCard() {
         <div>
           <section className="pro-panel">
             <div className="px-call">
-              {tel && !p.do_not_contact ? (
+              {p.direction_only ? null : tel && !p.do_not_contact ? (
                 <>
                   <a className="px-call-btn" href={tel}>
                     Appeler · {p.phone || p.mobile}
@@ -233,6 +234,13 @@ function CallCard() {
             </section>
           ) : null}
 
+          {p.strategic ? (
+            <section className="pro-panel">
+              <h2 className="pro-h2">Consignes de la direction</h2>
+              <p style={{ whiteSpace: "pre-wrap" }}>{p.strategic_brief || "Aucune consigne écrite : demandez au gérant avant d'appeler."}</p>
+            </section>
+          ) : null}
+
           <section className="pro-panel">
             <h2 className="pro-h2">Le script</h2>
             <h3 className="px-step">1. Ouverture</h3>
@@ -269,7 +277,7 @@ function CallCard() {
         </div>
 
         <div>
-          {edit && !p.do_not_contact ? (
+          {edit && !p.do_not_contact && !p.direction_only ? (
             <section className="pro-panel">
               <h2 className="pro-h2">Après l'appel</h2>
               {logged ? (

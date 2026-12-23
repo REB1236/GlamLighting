@@ -339,3 +339,40 @@ export const FOLLOWUPS: Record<number, { whatsapp: string; emailSubject: string;
       "Bonjour {contact},\n\nJe ne veux pas vous déranger davantage. Je reste à votre disposition le jour où vous aurez un projet d'éclairage : vous pouvez me joindre au {tel}.\n\nAu plaisir de vous recevoir,\n{commercial}\nGLAM lighting",
   },
 };
+
+/* ---------- Strategic and sensitive clients (State, embassies, institutions), activated by an administrator ---------- */
+
+/** Formal tone, no pressure, no name-dropping: the aim is to find the right department and send a written presentation. */
+export const STRATEGIC: Script = {
+  label: "Client stratégique",
+  angle:
+    "Institution ou client sensible, activé par la direction. Lisez les consignes avant d'appeler. Restez formel, n'insistez jamais, et ne citez aucun autre client.",
+  opener:
+    "Bonjour, {commercial}, de la société GLAM lighting à Rabat. Pourriez-vous me mettre en relation avec le service chargé des achats ou de l'aménagement de vos locaux, s'il vous plaît ?",
+  questions: [
+    "Quel service s'occupe de l'éclairage et de l'aménagement de vos espaces de réception ?",
+    "Sous quelle forme souhaitez-vous recevoir notre présentation : e-mail, courrier ou dépôt sur place ?",
+    "Comment se passe une consultation chez vous : demande de devis, bon de commande ou appel d'offres ?",
+  ],
+  pitch: [
+    "Des luminaires décoratifs pour les espaces de réception et de représentation.",
+    "Une étude du projet, l'installation par l'équipe GLAM et des fiches techniques pour vos dossiers.",
+    "Garantie 2 ans sur les luminaires, 5 ans sur les ampoules.",
+  ],
+  objections: [
+    ["« Envoyez-nous un courrier. »", "Bien sûr. À quel service et à quel nom dois-je l'adresser ? Puis arrêtez-vous là et notez la réponse."],
+    ["« Nous passons par appel d'offres. »", "Je comprends. Où publiez-vous vos consultations, et peut-on se faire référencer comme fournisseur ?"],
+    ["« Qui vous a donné ce contact ? »", "Ne donnez aucun nom. « Je vous appelle au nom de GLAM lighting. Si vous préférez, la direction peut vous écrire directement. »"],
+    ["Toute autre question sensible", "« Je transmets à la direction, qui reviendra vers vous. » Notez la question et prévenez le gérant."],
+  ],
+  close: "Je vous remercie. Je vous adresse notre présentation par écrit, et la direction de GLAM lighting reste à votre disposition.",
+  channel: "email",
+  whatsapp: "Bonjour, {commercial} de GLAM lighting. Comme convenu, voici notre présentation : " + PROS + "\n\nLa direction reste à votre disposition.",
+  emailSubject: "Présentation de GLAM lighting, Rabat",
+  emailBody:
+    "Madame, Monsieur,\n\nComme convenu, je vous adresse la présentation de GLAM lighting, showroom de luminaires décoratifs à Rabat. Nous accompagnons les projets d'éclairage des espaces de réception et de représentation : étude, fiches techniques, installation par notre équipe et garantie de 2 ans sur les luminaires.\n\n" +
+    "Présentation : " +
+    PROS +
+    "\n\nNous répondons à vos demandes de devis et à vos consultations selon vos procédures. La direction de GLAM lighting reste à votre disposition.\n\nVeuillez agréer, Madame, Monsieur, l'expression de nos salutations distinguées." +
+    SIGN,
+};

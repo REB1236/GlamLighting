@@ -6,7 +6,7 @@ import { all, batch, clean, first, ProError, run } from "../pro/db.server";
 import { mailReady, sendMail } from "../site/mail.server";
 import { CONTACT_KINDS, keysOf } from "./options";
 import { CALL_OUTCOMES, CHANNELS, FOLLOWUP_DAYS, MAX_ATTEMPTS, OPEN_STAGES, PROSPECT_STAGES, RECOVERY_SOURCE, SEQUENCE_STAGES } from "./prospection-options";
-import { fill, FOLLOWUPS, RECOVERY, SCRIPTS, segmentOf } from "./prospection-scripts";
+import { fill, FOLLOWUPS, RECOVERY, SCRIPTS, segmentOf, STRATEGIC } from "./prospection-scripts";
 
 const id = z.number().int().positive();
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -103,20 +103,20 @@ export const prospectionQueueFn = createServerFn({ method: "GET" })
     const [due, fresh, rdv, callsToday, open, people] = await Promise.all([
       // Promised callbacks and follow-ups that are due (late first).
       all<QueueItem>(
-        `${QUEUE_SELECT} WHERE p.owner_id = ? AND p.do_not_contact = 0 AND p.stage IN ('a_rappeler','interesse','devis')
+        `${QUEUE_SELECT} WHERE c.direction_only = 0 AND p.owner_id = ? AND p.do_not_contact = 0 AND p.stage IN ('a_rappeler','interesse','devis')
          AND p.next_call_at IS NOT NULL AND p.next_call_at <= ? ORDER BY p.next_call_at, p.priority`,
         owner,
         today,
       ),
       // New prospects and unanswered ones whose retry date has come.
       all<QueueItem>(
-        `${QUEUE_SELECT} WHERE p.owner_id = ? AND p.do_not_contact = 0 AND p.stage = 'a_appeler'
+        `${QUEUE_SELECT} WHERE c.direction_only = 0 AND p.owner_id = ? AND p.do_not_contact = 0 AND p.stage = 'a_appeler'
          AND (p.next_call_at IS NULL OR p.next_call_at <= ?) ORDER BY p.priority, p.attempts, p.created_at LIMIT 40`,
         owner,
         today,
       ),
       all<QueueItem>(
-        `${QUEUE_SELECT} WHERE p.owner_id = ? AND p.stage = 'rdv' AND p.next_call_at >= ? ORDER BY p.next_call_at LIMIT 20`,
+        `${QUEUE_SELECT} WHERE c.direction_only = 0 AND p.owner_id = ? AND p.stage = 'rdv' AND p.next_call_at >= ? ORDER BY p.next_call_at LIMIT 20`,
         owner,
         today,
       ),
@@ -126,7 +126,7 @@ export const prospectionQueueFn = createServerFn({ method: "GET" })
         owner,
         today,
       ),
-      first<{ n: number }>(`SELECT COUNT(*) AS n FROM prospects WHERE owner_id = ? AND do_not_contact = 0 AND stage IN (${OPEN})`, owner),
+      first<{ n: number }>(`SELECT COUNT(*) AS n FROM prospects WHERE owner_id = ? AND do_not_contact = 0 AND stage IN (${OPEN}) AND contact_id NOT IN (SELECT id FROM contacts WHERE direction_only = 1)`, owner),
       manager ? team() : Promise.resolve([] as { id: number; name: string; role: string }[]),
     ]);
     return {
@@ -157,6 +157,9 @@ export const prospectFn = createServerFn({ method: "GET" })
         source_label: string | null;
         source_url: string | null;
         do_not_contact: number;
+        direction_only: number;
+        strategic: number;
+        strategic_brief: string | null;
         seq_start: string | null;
         notes: string | null;
         owner: string | null;
@@ -164,7 +167,7 @@ export const prospectFn = createServerFn({ method: "GET" })
         owner_email: string | null;
       }
     >(
-      `SELECT p.*, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city, c.notes, c.company_contact_id,
+      `SELECT p.*, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city, c.notes, c.company_contact_id, c.direction_only, c.strategic, c.strategic_brief,
               u.first_name || ' ' || u.last_name AS owner, u.phone AS owner_phone, u.email AS owner_email
        FROM prospects p JOIN contacts c ON c.id = p.contact_id LEFT JOIN users u ON u.id = p.owner_id WHERE p.contact_id = ?`,
       data.id,
@@ -201,7 +204,7 @@ export const prospectFn = createServerFn({ method: "GET" })
       ),
     ]);
     const seg = segmentOf(p.kind);
-    const s = SCRIPTS[seg];
+    const s = p.strategic ? STRATEGIC : SCRIPTS[seg];
     // Messages are signed by the person making the call.
     const vars = {
       commercial: `${me.first_name} ${me.last_name}`.trim(),
@@ -210,9 +213,9 @@ export const prospectFn = createServerFn({ method: "GET" })
       societe: p.company,
       tel: me.phone,
     };
-    const recovery = p.source_label === RECOVERY_SOURCE;
+    const recovery = p.source_label === RECOVERY_SOURCE && !p.strategic;
     // Follow-up due in the sequence: the message of the step the prospect is at (J2, J7, J15 or J30).
-    const inSeq = (SEQUENCE_STAGES as readonly string[]).includes(p.stage) && Boolean(p.seq_start) && p.seq_step < FOLLOWUP_DAYS.length;
+    const inSeq = !p.strategic && (SEQUENCE_STAGES as readonly string[]).includes(p.stage) && Boolean(p.seq_start) && p.seq_step < FOLLOWUP_DAYS.length;
     const stepDay = inSeq ? FOLLOWUP_DAYS[p.seq_step] : null;
     const tpl = stepDay ? FOLLOWUPS[stepDay] : null;
     const realEmail = p.email && !/@.*monlum/i.test(p.email) ? p.email : null;
@@ -266,11 +269,12 @@ export const logCallFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     assertSameOrigin();
     const me = await requireStaff("crm", "edit");
-    const p = await first<{ attempts: number; stage: string; do_not_contact: number; seq_start: string | null; seq_step: number }>(
-      "SELECT attempts, stage, do_not_contact, seq_start, seq_step FROM prospects WHERE contact_id = ?",
+    const p = await first<{ attempts: number; stage: string; do_not_contact: number; seq_start: string | null; seq_step: number; direction_only: number }>(
+      "SELECT p.attempts, p.stage, p.do_not_contact, p.seq_start, p.seq_step, c.direction_only FROM prospects p JOIN contacts c ON c.id = p.contact_id WHERE p.contact_id = ?",
       data.contactId,
     );
     if (!p) throw new ProError("Prospect introuvable.", "notfound");
+    if (p.direction_only) throw new ProError("Client stratégique mis de côté : seul un administrateur peut l'activer.");
     const note = clean(data.note, 2000);
     let stage = p.stage;
     let next: string | null = null;
@@ -419,11 +423,12 @@ export const sendFollowupFn = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     assertSameOrigin();
     const me = await requireStaff("crm", "edit");
-    const c = await first<{ email: string | null; first_name: string | null; last_name: string | null; company: string | null; do_not_contact: number }>(
-      "SELECT c.email, c.first_name, c.last_name, c.company, p.do_not_contact FROM contacts c JOIN prospects p ON p.contact_id = c.id WHERE c.id = ?",
+    const c = await first<{ email: string | null; first_name: string | null; last_name: string | null; company: string | null; do_not_contact: number; direction_only: number }>(
+      "SELECT c.email, c.first_name, c.last_name, c.company, p.do_not_contact, c.direction_only FROM contacts c JOIN prospects p ON p.contact_id = c.id WHERE c.id = ?",
       data.contactId,
     );
     if (!c) throw new ProError("Prospect introuvable.", "notfound");
+    if (c.direction_only) throw new ProError("Client stratégique mis de côté : seul un administrateur peut l'activer.");
     if (c.do_not_contact) throw new ProError("Ce contact a demandé à ne plus être sollicité.");
     let sent = true;
     if (data.channel === "email") {
@@ -536,7 +541,7 @@ export const prospectListFn = createServerFn({ method: "GET" })
           (SELECT COUNT(*) FROM prospect_calls k WHERE k.user_id = u.id AND k.created_at >= datetime('now','-7 days')) AS week,
           (SELECT COUNT(*) FROM prospect_calls k WHERE k.user_id = u.id AND k.created_at >= datetime('now','-7 days') AND k.outcome = 'interesse') AS ok_week,
           (SELECT COUNT(*) FROM prospect_calls k WHERE k.user_id = u.id AND k.created_at >= datetime('now','-7 days') AND k.outcome = 'rdv') AS rdv_week,
-          (SELECT COUNT(*) FROM prospects p WHERE p.owner_id = u.id AND p.do_not_contact = 0 AND p.stage IN (${OPEN})) AS queue
+          (SELECT COUNT(*) FROM prospects p WHERE p.owner_id = u.id AND p.do_not_contact = 0 AND p.stage IN (${OPEN}) AND p.contact_id NOT IN (SELECT id FROM contacts WHERE direction_only = 1)) AS queue
          FROM users u WHERE u.role IN ('admin','vendeur') AND u.status = 'active' ORDER BY u.first_name`,
       ),
     ]);
@@ -560,8 +565,8 @@ export const assignProspectsFn = createServerFn({ method: "POST" })
     if (!isManager(me.role)) throw new ProError("Seul un administrateur répartit les prospects.", "forbidden");
     const marks = data.ids.map(() => "?").join(",");
     await batch([
-      { args: [data.ownerId, ...data.ids], sql: `UPDATE prospects SET owner_id = ?, updated_at = datetime('now') WHERE contact_id IN (${marks})` },
-      { args: [data.ownerId, ...data.ids], sql: `UPDATE contacts SET owner_id = ? WHERE id IN (${marks})` },
+      { args: [data.ownerId, ...data.ids], sql: `UPDATE prospects SET owner_id = ?, updated_at = datetime('now') WHERE contact_id IN (${marks}) AND contact_id NOT IN (SELECT id FROM contacts WHERE direction_only = 1)` },
+      { args: [data.ownerId, ...data.ids], sql: `UPDATE contacts SET owner_id = ? WHERE id IN (${marks}) AND direction_only = 0` },
     ]);
     await audit(me, "crm", "Prospects répartis", `${data.ids.length} prospect(s)`);
     return { ok: true };
@@ -577,7 +582,7 @@ export const prospectsFromCrmFn = createServerFn({ method: "POST" })
     const marks = data.kinds.map(() => "?").join(",");
     const rows = await all<{ id: number; owner_id: number | null }>(
       `SELECT c.id, c.owner_id FROM contacts c
-       WHERE c.merged_into IS NULL AND c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
+       WHERE c.merged_into IS NULL AND c.strategic = 0 AND c.kind IN (${marks}) AND c.status != 'inactif' AND (c.phone IS NOT NULL OR c.mobile IS NOT NULL OR ${REAL_EMAIL})
          AND NOT EXISTS (SELECT 1 FROM prospects p WHERE p.contact_id = c.id)
          AND NOT EXISTS (SELECT 1 FROM sales s WHERE s.contact_id = c.id AND s.status NOT IN ('annulee','transfert') AND s.sold_at >= date('now', ?))`,
       ...data.kinds,
@@ -691,7 +696,7 @@ export const distributeProspectsFn = createServerFn({ method: "POST" })
     const me = await requireStaff("crm", "edit");
     if (!isManager(me.role)) throw new ProError("Seul un administrateur répartit les prospects.", "forbidden");
     const rows = await all<{ contact_id: number }>(
-      `SELECT contact_id FROM prospects WHERE owner_id IS NULL AND do_not_contact = 0 AND stage IN (${OPEN}) ORDER BY priority, created_at, contact_id`,
+      `SELECT contact_id FROM prospects WHERE owner_id IS NULL AND do_not_contact = 0 AND stage IN (${OPEN}) AND contact_id NOT IN (SELECT id FROM contacts WHERE direction_only = 1) ORDER BY priority, created_at, contact_id`,
     );
     const stmts = rows.flatMap((r, i) => {
       const owner = data.ownerIds[i % data.ownerIds.length];
@@ -748,7 +753,7 @@ const DORMANT = `WITH b AS (
       MIN(b.first_at) AS first_at, MAX(b.last_at) AS last_at,
       MIN(CASE WHEN c.company_contact_id IS NOT NULL THEN c.id END) AS rep,
       MAX(CASE WHEN c.kind != 'particulier' THEN 1 ELSE 0 END) AS pro,
-      MAX(CASE WHEN c.status = 'client' THEN 1 ELSE 0 END) AS is_client
+      MAX(CASE WHEN c.status = 'client' THEN 1 ELSE 0 END) AS is_client, MAX(c.direction_only) AS direction, MAX(c.strategic) AS strategic
     FROM contacts c LEFT JOIN b ON b.contact_id = c.id WHERE c.merged_into IS NULL GROUP BY 1
   ), d AS (
     SELECT r.id, grp.g, CASE WHEN r.kind = 'particulier' THEN co.kind ELSE r.kind END AS kind, r.first_name, r.last_name,
@@ -757,7 +762,7 @@ const DORMANT = `WITH b AS (
       CASE WHEN ${realMail("r")} THEN r.email WHEN ${realMail("co")} THEN co.email END AS email, COALESCE(r.city, co.city) AS city,
       grp.n, grp.total, grp.first_at, grp.last_at, CASE WHEN grp.rep IS NOT NULL THEN co.id END AS company_contact_id
     FROM grp JOIN contacts r ON r.id = COALESCE(grp.rep, grp.g) JOIN contacts co ON co.id = grp.g
-    WHERE grp.pro = 1 AND r.status != 'inactif' AND co.status != 'inactif' AND (grp.is_client = 1 OR grp.n > 0)
+    WHERE grp.direction = 0 AND grp.strategic = 0 AND grp.pro = 1 AND r.status != 'inactif' AND co.status != 'inactif' AND (grp.is_client = 1 OR grp.n > 0)
       AND (grp.last_at IS NULL OR grp.last_at < date('now', '-12 months'))
       AND (COALESCE(r.phone, co.phone, r.mobile, co.mobile) IS NOT NULL OR ${realMail("r")} OR ${realMail("co")})
   )`;

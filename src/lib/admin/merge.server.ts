@@ -193,7 +193,7 @@ export async function mergeStatements(masterId: number, dupIds: number[], rule: 
   if (new Set(ids).size !== ids.length || !dupIds.length) throw new ProError("Fusion invalide.");
   const marks = ids.map(() => "?").join(",");
   const people = await all<Record<string, Bind> & { id: number; merged_into: number | null }>(
-    `SELECT id, kind, first_name, last_name, company, email, phone, mobile, city, ice, source, owner_id, showroom, status, notes, merged_into FROM contacts WHERE id IN (${marks})`,
+    `SELECT id, kind, first_name, last_name, company, email, phone, mobile, city, ice, source, owner_id, showroom, status, notes, direction_only, strategic, merged_into FROM contacts WHERE id IN (${marks})`,
     ...ids,
   );
   if (people.length !== ids.length || people.some((p) => p.merged_into)) throw new ProError("Un des contacts n'existe plus ou est déjà fusionné.");
@@ -221,6 +221,8 @@ export async function mergeStatements(masterId: number, dupIds: number[], rule: 
   }
   if ((master.kind === "particulier" || master.kind === "autre") && dups.some((d) => d.kind !== "particulier" && d.kind !== "autre"))
     patch.kind = dups.find((d) => d.kind !== "particulier" && d.kind !== "autre")!.kind;
+  if (!master.direction_only && dups.some((d) => d.direction_only)) patch.direction_only = 1;
+  if (!master.strategic && dups.some((d) => d.strategic)) patch.strategic = 1;
   if (master.status !== "client" && dups.some((d) => d.status === "client")) patch.status = "client";
   const known = new Set([normPhone(String(master.phone ?? "")), normPhone(String(master.mobile ?? "")), normPhone(String(patch.phone ?? "")), normPhone(String(patch.mobile ?? ""))]);
   const extra: string[] = [];

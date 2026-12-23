@@ -61,6 +61,15 @@ export async function linkCompany(personId: number, companyId: number) {
     c.name,
     personId,
   );
+  // One client from now on: if either record is set aside as strategic, both are.
+  await run(
+    `UPDATE contacts SET strategic = 1, direction_only = 1 WHERE (id = ? OR company_contact_id = ?)
+       AND EXISTS (SELECT 1 FROM contacts x WHERE (x.id = ? OR x.company_contact_id = ?) AND x.direction_only = 1)`,
+    companyId,
+    companyId,
+    companyId,
+    companyId,
+  );
   return { company: c.name };
 }
 
