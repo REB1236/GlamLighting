@@ -32,6 +32,7 @@ export const ADMIN_MENU: MenuEntry[] = [
     sub: "Contacts et prospects",
     tabs: [
       ["/pro/admin/demandes-site", "Demandes du site"],
+      ["/pro/admin/rapport-du-soir", "Rapport du soir"],
       ["/pro/admin/prospection", "Prospection"],
       ["/pro/admin/crm", "Contacts et prospects"],
       ["/pro/admin/doublons", "Doublons"],

@@ -72,6 +72,7 @@ import { Route as ProEspaceAdminMouvementsRouteImport } from './routes/pro/_espa
 import { Route as ProEspaceAdminParametresRouteImport } from './routes/pro/_espace/admin/parametres'
 import { Route as ProEspaceAdminPilotageRouteImport } from './routes/pro/_espace/admin/pilotage'
 import { Route as ProEspaceAdminProgrammeRouteImport } from './routes/pro/_espace/admin/programme'
+import { Route as ProEspaceAdminRapportDuSoirRouteImport } from './routes/pro/_espace/admin/rapport-du-soir'
 import { Route as ProEspaceAdminRelancesRouteImport } from './routes/pro/_espace/admin/relances'
 import { Route as ProEspaceAdminRepriseRouteImport } from './routes/pro/_espace/admin/reprise'
 import { Route as ProEspaceAdminSeoRouteImport } from './routes/pro/_espace/admin/seo'
@@ -434,6 +435,12 @@ const ProEspaceAdminProgrammeRoute = ProEspaceAdminProgrammeRouteImport.update({
   path: '/programme',
   getParentRoute: () => ProEspaceAdminRoute,
 } as any)
+const ProEspaceAdminRapportDuSoirRoute =
+  ProEspaceAdminRapportDuSoirRouteImport.update({
+    id: '/rapport-du-soir',
+    path: '/rapport-du-soir',
+    getParentRoute: () => ProEspaceAdminRoute,
+  } as any)
 const ProEspaceAdminRelancesRoute = ProEspaceAdminRelancesRouteImport.update({
   id: '/relances',
   path: '/relances',
@@ -697,6 +704,7 @@ export interface FileRoutesByFullPath {
   '/pro/admin/parametres': typeof ProEspaceAdminParametresRoute
   '/pro/admin/pilotage': typeof ProEspaceAdminPilotageRoute
   '/pro/admin/programme': typeof ProEspaceAdminProgrammeRoute
+  '/pro/admin/rapport-du-soir': typeof ProEspaceAdminRapportDuSoirRoute
   '/pro/admin/relances': typeof ProEspaceAdminRelancesRoute
   '/pro/admin/reprise': typeof ProEspaceAdminRepriseRoute
   '/pro/admin/seo': typeof ProEspaceAdminSeoRoute
@@ -797,6 +805,7 @@ export interface FileRoutesByTo {
   '/pro/admin/parametres': typeof ProEspaceAdminParametresRoute
   '/pro/admin/pilotage': typeof ProEspaceAdminPilotageRoute
   '/pro/admin/programme': typeof ProEspaceAdminProgrammeRoute
+  '/pro/admin/rapport-du-soir': typeof ProEspaceAdminRapportDuSoirRoute
   '/pro/admin/relances': typeof ProEspaceAdminRelancesRoute
   '/pro/admin/reprise': typeof ProEspaceAdminRepriseRoute
   '/pro/admin/seo': typeof ProEspaceAdminSeoRoute
@@ -900,6 +909,7 @@ export interface FileRoutesById {
   '/pro/_espace/admin/parametres': typeof ProEspaceAdminParametresRoute
   '/pro/_espace/admin/pilotage': typeof ProEspaceAdminPilotageRoute
   '/pro/_espace/admin/programme': typeof ProEspaceAdminProgrammeRoute
+  '/pro/_espace/admin/rapport-du-soir': typeof ProEspaceAdminRapportDuSoirRoute
   '/pro/_espace/admin/relances': typeof ProEspaceAdminRelancesRoute
   '/pro/_espace/admin/reprise': typeof ProEspaceAdminRepriseRoute
   '/pro/_espace/admin/seo': typeof ProEspaceAdminSeoRoute
@@ -1004,6 +1014,7 @@ export interface FileRouteTypes {
     | '/pro/admin/parametres'
     | '/pro/admin/pilotage'
     | '/pro/admin/programme'
+    | '/pro/admin/rapport-du-soir'
     | '/pro/admin/relances'
     | '/pro/admin/reprise'
     | '/pro/admin/seo'
@@ -1104,6 +1115,7 @@ export interface FileRouteTypes {
     | '/pro/admin/parametres'
     | '/pro/admin/pilotage'
     | '/pro/admin/programme'
+    | '/pro/admin/rapport-du-soir'
     | '/pro/admin/relances'
     | '/pro/admin/reprise'
     | '/pro/admin/seo'
@@ -1206,6 +1218,7 @@ export interface FileRouteTypes {
     | '/pro/_espace/admin/parametres'
     | '/pro/_espace/admin/pilotage'
     | '/pro/_espace/admin/programme'
+    | '/pro/_espace/admin/rapport-du-soir'
     | '/pro/_espace/admin/relances'
     | '/pro/_espace/admin/reprise'
     | '/pro/_espace/admin/seo'
@@ -1723,6 +1736,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProEspaceAdminProgrammeRouteImport
       parentRoute: typeof ProEspaceAdminRoute
     }
+    '/pro/_espace/admin/rapport-du-soir': {
+      id: '/pro/_espace/admin/rapport-du-soir'
+      path: '/rapport-du-soir'
+      fullPath: '/pro/admin/rapport-du-soir'
+      preLoaderRoute: typeof ProEspaceAdminRapportDuSoirRouteImport
+      parentRoute: typeof ProEspaceAdminRoute
+    }
     '/pro/_espace/admin/relances': {
       id: '/pro/_espace/admin/relances'
       path: '/relances'
@@ -2009,6 +2029,7 @@ interface ProEspaceAdminRouteChildren {
   ProEspaceAdminParametresRoute: typeof ProEspaceAdminParametresRoute
   ProEspaceAdminPilotageRoute: typeof ProEspaceAdminPilotageRoute
   ProEspaceAdminProgrammeRoute: typeof ProEspaceAdminProgrammeRoute
+  ProEspaceAdminRapportDuSoirRoute: typeof ProEspaceAdminRapportDuSoirRoute
   ProEspaceAdminRelancesRoute: typeof ProEspaceAdminRelancesRoute
   ProEspaceAdminRepriseRoute: typeof ProEspaceAdminRepriseRoute
   ProEspaceAdminSeoRoute: typeof ProEspaceAdminSeoRoute
@@ -2064,6 +2085,7 @@ const ProEspaceAdminRouteChildren: ProEspaceAdminRouteChildren = {
   ProEspaceAdminParametresRoute: ProEspaceAdminParametresRoute,
   ProEspaceAdminPilotageRoute: ProEspaceAdminPilotageRoute,
   ProEspaceAdminProgrammeRoute: ProEspaceAdminProgrammeRoute,
+  ProEspaceAdminRapportDuSoirRoute: ProEspaceAdminRapportDuSoirRoute,
   ProEspaceAdminRelancesRoute: ProEspaceAdminRelancesRoute,
   ProEspaceAdminRepriseRoute: ProEspaceAdminRepriseRoute,
   ProEspaceAdminSeoRoute: ProEspaceAdminSeoRoute,

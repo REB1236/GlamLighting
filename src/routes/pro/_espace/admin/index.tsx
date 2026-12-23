@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { Columns, Delta, Kpi, mad, pct } from "@/components/glam/admin-ui";
+import { ObjectiveAlert } from "@/components/glam/objective-alert";
 import { fmtDate, PageHead } from "@/components/glam/pro-ui";
 import { dashboardKpiFn } from "@/lib/admin/dashboard.functions";
 import { SALE_STATUS } from "@/lib/admin/options";
@@ -27,6 +28,8 @@ function Dashboard() {
           </Link>
         ) : null}
       </PageHead>
+
+      {d.objective.alert ? <ObjectiveAlert status={d.objective} /> : null}
 
       {nothingYet ? (
         <section className="pro-panel ax-start">

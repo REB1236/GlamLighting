@@ -6,6 +6,7 @@ import { all, first } from "../pro/db.server";
 import { seesCosts } from "../pro/perms";
 import { salesFigures } from "./finance.server";
 import { companySettings } from "./settings.server";
+import { objectiveStatus } from "./report.server";
 import { lowStock, stockValue } from "./stock.server";
 
 function iso(d: Date) {
@@ -55,9 +56,11 @@ export const dashboardKpiFn = createServerFn({ method: "GET" }).handler(async ()
     ),
   ]);
   const q = Object.fromEntries(quotes.map((r) => [r.status, r.n])) as Record<string, number>;
+  const objective = await objectiveStatus(today);
   return {
     costs,
     days,
+    objective,
     deliveries: deliveries?.n ?? 0,
     followUps: { due: followUps?.n ?? 0, late: followUps?.late ?? 0 },
     low: low.map((l) => ({ id: l.id, label: l.label, min_qty: l.min_qty, qty: l.qty })),
