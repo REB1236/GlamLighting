@@ -1,145 +1,169 @@
-import { can, type Area } from "@/lib/pro/perms";
+import { can, type Area, type StaffRole } from "@/lib/pro/perms";
 
-export interface MenuEntry {
+export interface MenuTab {
+  /** Right needed to open the page: it is what protects the address, whatever the menu shows. */
   area: Area;
   href: string;
   label: string;
+  /** Shown only to these roles (the page itself stays protected by its area). */
+  roles?: StaffRole[];
+}
+
+export interface MenuEntry {
+  label: string;
   sub: string;
-  /** Sub-sections shown as tabs at the top of the page. */
-  tabs: [string, string][];
-  /** Extra path prefixes that belong to this entry. */
-  also?: string[];
+  /** Pages of the section, shown as tabs at the top. The first one the person may open is the link of the menu. */
+  tabs: MenuTab[];
+  /** Shown only to these roles. */
+  roles?: StaffRole[];
+  /** Section kept but not used yet: listed under « Autres modules ». */
+  later?: boolean;
 }
 
 export const ADMIN_MENU: MenuEntry[] = [
-  { area: "dashboard", href: "/pro/admin", label: "Dashboard", sub: "Vue générale et KPI", tabs: [] },
+  { label: "Accueil", sub: "Chiffres et alertes", tabs: [{ area: "dashboard", href: "/pro/admin", label: "Accueil" }] },
   {
-    area: "catalogue",
-    href: "/pro/admin/produits",
-    label: "Catalogue produits",
-    sub: "Produits, collections et catégories",
+    label: "Prospection",
+    sub: "Appels du jour et relances",
     tabs: [
-      ["/pro/admin/produits", "Produits et prix"],
-      ["/pro/admin/categories", "Collections et catégories"],
-      ["/pro/admin/tarifs", "Tarifs pros"],
+      { area: "crm", href: "/pro/admin/prospection", label: "Appels du jour" },
+      { area: "crm", href: "/pro/admin/prospection/recovery", label: "Anciens clients", roles: ["admin", "direction"] },
+      { area: "crm", href: "/pro/admin/prospection/equipe", label: "Équipe et import", roles: ["admin", "direction"] },
+      { area: "crm", href: "/pro/admin/prospection/strategiques", label: "Clients stratégiques", roles: ["admin"] },
     ],
   },
-  { area: "marques", href: "/pro/admin/marques", label: "Marques & designers", sub: "Fabricants et collections", tabs: [] },
+  { label: "Rapport du soir", sub: "Ventes et passages du jour", tabs: [{ area: "crm", href: "/pro/admin/rapport-du-soir", label: "Rapport du soir" }] },
   {
-    area: "crm",
-    href: "/pro/admin/demandes-site",
-    label: "CRM & clients",
-    sub: "Contacts et prospects",
+    label: "Clients",
+    sub: "Demandes et contacts",
     tabs: [
-      ["/pro/admin/demandes-site", "Demandes du site"],
-      ["/pro/admin/rapport-du-soir", "Rapport du soir"],
-      ["/pro/admin/prospection", "Prospection"],
-      ["/pro/admin/crm", "Contacts et prospects"],
-      ["/pro/admin/doublons", "Doublons"],
-      ["/pro/admin/relances", "Relances"],
-      ["/pro/admin/comptes", "Comptes pros"],
-      ["/pro/admin/conseillers", "Conseillers"],
-      ["/pro/admin/programme", "Programme partenaires"],
+      { area: "crm", href: "/pro/admin/demandes-site", label: "Demandes du site" },
+      { area: "crm", href: "/pro/admin/crm", label: "Contacts" },
+      { area: "crm", href: "/pro/admin/relances", label: "Relances" },
+      { area: "crm", href: "/pro/admin/comptes", label: "Comptes pros", roles: ["admin", "direction"] },
+      { area: "crm", href: "/pro/admin/doublons", label: "Doublons", roles: ["admin"] },
     ],
   },
   {
-    area: "devis",
-    href: "/pro/admin/devis",
+    label: "Ventes",
+    sub: "Commandes et livraisons",
+    tabs: [
+      { area: "commandes", href: "/pro/admin/ventes", label: "Ventes showroom" },
+      { area: "commandes", href: "/pro/admin/livraisons", label: "Livraisons" },
+    ],
+  },
+  {
+    label: "Produits & stock",
+    sub: "Catalogue, marques, inventaire",
+    tabs: [
+      { area: "catalogue", href: "/pro/admin/produits", label: "Produits et prix" },
+      { area: "stocks", href: "/pro/admin/stocks", label: "Inventaire" },
+      { area: "marques", href: "/pro/admin/marques", label: "Marques" },
+      { area: "catalogue", href: "/pro/admin/categories", label: "Collections", roles: ["admin", "direction"] },
+      { area: "stocks", href: "/pro/admin/mouvements", label: "Mouvements", roles: ["admin", "direction"] },
+    ],
+  },
+  {
+    label: "Finance",
+    sub: "Pilotage et rentabilité",
+    tabs: [
+      { area: "finance", href: "/pro/admin/pilotage", label: "Pilotage" },
+      { area: "finance", href: "/pro/admin/finance", label: "Rentabilité" },
+    ],
+  },
+  {
+    label: "Site & marketing",
+    sub: "Accueil, journal, Google, photos",
+    roles: ["admin"],
+    tabs: [
+      { area: "marketing", href: "/pro/admin/site", label: "Page d'accueil" },
+      { area: "marketing", href: "/pro/admin/journal", label: "Journal" },
+      { area: "marketing", href: "/pro/admin/journal-audience", label: "Audience" },
+      { area: "marketing", href: "/pro/admin/seo", label: "Référencement" },
+      { area: "media", href: "/pro/admin/medias", label: "Photos et vidéos" },
+    ],
+  },
+  { label: "Assistant IA", sub: "Questions sur vos chiffres", tabs: [{ area: "ai", href: "/pro/admin/ia", label: "Assistant IA" }] },
+  {
+    label: "Réglages",
+    sub: "Équipe, accès, imports",
+    roles: ["admin"],
+    tabs: [
+      { area: "users", href: "/pro/admin/utilisateurs", label: "Équipe et accès" },
+      { area: "users", href: "/pro/admin/activite", label: "Journal d'activité" },
+      { area: "finance", href: "/pro/admin/reprise", label: "Reprise ERP" },
+      { area: "stocks", href: "/pro/admin/import", label: "Import Excel" },
+      { area: "settings", href: "/pro/admin/parametres", label: "Paramètres" },
+    ],
+  },
+  {
     label: "Devis",
     sub: "Demandes et propositions",
+    later: true,
     tabs: [
-      ["/pro/admin/devis", "Devis"],
-      ["/pro/admin/demandes", "Demandes de service"],
+      { area: "devis", href: "/pro/admin/devis", label: "Devis" },
+      { area: "devis", href: "/pro/admin/demandes", label: "Demandes de service" },
     ],
   },
-  { area: "projets", href: "/pro/admin/projets", label: "Projets", sub: "Gestion des projets clients", tabs: [] },
+  { label: "Projets", sub: "Projets des clients pros", later: true, tabs: [{ area: "projets", href: "/pro/admin/projets", label: "Projets" }] },
+  { label: "Commandes pros", sub: "Commandes de l'espace pro", later: true, tabs: [{ area: "commandes", href: "/pro/admin/commandes", label: "Commandes pros" }] },
+  { label: "Documents techniques", sub: "Fiches et notices", later: true, tabs: [{ area: "media", href: "/pro/admin/documents", label: "Documents techniques" }] },
   {
-    area: "stocks",
-    href: "/pro/admin/stocks",
-    label: "Stocks & achats",
-    sub: "Inventaires et fournisseurs",
+    label: "Programme pro",
+    sub: "Tarifs, conseillers, niveaux",
+    later: true,
+    roles: ["admin"],
     tabs: [
-      ["/pro/admin/stocks", "Inventaire"],
-      ["/pro/admin/mouvements", "Mouvements"],
-      ["/pro/admin/achats", "Achats"],
-      ["/pro/admin/fournisseurs", "Fournisseurs"],
-      ["/pro/admin/import", "Import Excel"],
-    ],
-  },
-  {
-    area: "commandes",
-    href: "/pro/admin/ventes",
-    label: "Commandes",
-    sub: "Ventes et livraisons",
-    tabs: [
-      ["/pro/admin/ventes", "Ventes showroom"],
-      ["/pro/admin/livraisons", "Livraisons"],
-      ["/pro/admin/commandes", "Commandes pros"],
+      { area: "catalogue", href: "/pro/admin/tarifs", label: "Tarifs pros" },
+      { area: "crm", href: "/pro/admin/programme", label: "Programme partenaires" },
+      { area: "crm", href: "/pro/admin/conseillers", label: "Conseillers" },
     ],
   },
   {
-    area: "finance",
-    href: "/pro/admin/finance",
-    label: "Finance & reporting",
-    sub: "Rentabilité et performances",
+    label: "Achats",
+    sub: "Commandes fournisseurs",
+    later: true,
+    roles: ["admin", "direction"],
     tabs: [
-      ["/pro/admin/pilotage", "Pilotage"],
-      ["/pro/admin/finance", "Rentabilité"],
-      ["/pro/admin/depenses", "Dépenses"],
-      ["/pro/admin/reprise", "Reprise des données"],
+      { area: "stocks", href: "/pro/admin/achats", label: "Achats" },
+      { area: "stocks", href: "/pro/admin/fournisseurs", label: "Fournisseurs" },
     ],
   },
-  {
-    area: "marketing",
-    href: "/pro/admin/marketing",
-    label: "Marketing & SEO",
-    sub: "Campagnes et référencement",
-    tabs: [
-      ["/pro/admin/marketing", "Campagnes"],
-      ["/pro/admin/seo", "Référencement"],
-      ["/pro/admin/site", "Page d'accueil"],
-      ["/pro/admin/journal", "Journal"],
-      ["/pro/admin/journal-audience", "Audience"],
-    ],
-    also: ["/pro/admin/journal-reglages"],
-  },
-  {
-    area: "media",
-    href: "/pro/admin/medias",
-    label: "Médiathèque",
-    sub: "Photos et documents",
-    tabs: [
-      ["/pro/admin/medias", "Photos et vidéos"],
-      ["/pro/admin/documents", "Documents techniques"],
-    ],
-  },
-  {
-    area: "users",
-    href: "/pro/admin/utilisateurs",
-    label: "Utilisateurs",
-    sub: "Accès et permissions",
-    tabs: [
-      ["/pro/admin/utilisateurs", "Équipe et accès"],
-      ["/pro/admin/activite", "Journal d'activité"],
-    ],
-  },
-  { area: "ai", href: "/pro/admin/ia", label: "AI Intelligence", sub: "Analyses et automatisations", tabs: [] },
-  { area: "settings", href: "/pro/admin/parametres", label: "Paramètres", sub: "Configuration du système", tabs: [] },
+  { label: "Dépenses", sub: "Charges du magasin", later: true, tabs: [{ area: "finance", href: "/pro/admin/depenses", label: "Dépenses" }] },
+  { label: "Campagnes", sub: "Actions marketing", later: true, roles: ["admin"], tabs: [{ area: "marketing", href: "/pro/admin/marketing", label: "Campagnes" }] },
 ];
 
-const PREFIXES: [string, MenuEntry][] = ADMIN_MENU.flatMap((m) =>
-  [m.href, ...m.tabs.map((t) => t[0]), ...(m.also ?? [])].filter((p) => p !== "/pro/admin").map((p) => [p, m] as [string, MenuEntry]),
-).sort((a, b) => b[0].length - a[0].length);
+/** Pages reached from another page, without a tab of their own. */
+const HIDDEN: MenuTab[] = [{ area: "marketing", href: "/pro/admin/journal-reglages", label: "Réglages du journal" }];
+
+const PAGES: { entry: MenuEntry | null; tab: MenuTab }[] = [
+  ...ADMIN_MENU.flatMap((entry) => entry.tabs.map((tab) => ({ entry, tab }))),
+  ...HIDDEN.map((tab) => ({ entry: ADMIN_MENU.find((e) => e.label === "Site & marketing") ?? null, tab })),
+].sort((a, b) => b.tab.href.length - a.tab.href.length);
+
+function pageFor(path: string) {
+  const p = path.replace(/\/$/, "");
+  return PAGES.find(({ tab }) => p === tab.href || (tab.href !== "/pro/admin" && p.startsWith(`${tab.href}/`))) ?? null;
+}
 
 /** The menu entry a back-office address belongs to. */
 export function entryFor(path: string): MenuEntry | null {
-  const p = path.replace(/\/$/, "");
-  if (p === "/pro/admin") return ADMIN_MENU[0];
-  if (!p.startsWith("/pro/admin/")) return null;
-  for (const [prefix, m] of PREFIXES) if (p === prefix || p.startsWith(`${prefix}/`)) return m;
-  return null;
+  return pageFor(path)?.entry ?? null;
+}
+
+/** The right needed to open a back-office address. */
+export function areaFor(path: string): Area | null {
+  return pageFor(path)?.tab.area ?? null;
+}
+
+const allowed = (role: string, roles?: StaffRole[]) => !roles || roles.includes(role as StaffRole);
+
+/** The pages of a section this role sees as tabs. */
+export function tabsFor(role: string, entry: MenuEntry): MenuTab[] {
+  return entry.tabs.filter((t) => can(role, t.area) && allowed(role, t.roles));
 }
 
 export function menuFor(role: string) {
-  return ADMIN_MENU.filter((m) => can(role, m.area));
+  const seen = ADMIN_MENU.filter((m) => allowed(role, m.roles) && tabsFor(role, m).length > 0);
+  return { later: seen.filter((m) => m.later), main: seen.filter((m) => !m.later) };
 }

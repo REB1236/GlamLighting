@@ -180,8 +180,11 @@ export const erpImportFn = createServerFn({ method: "POST" })
           args: [c.ext, contactKind(c), c.first ?? null, c.last ?? null, c.email && !isPlaceholderEmail(c.email) ? c.email.toLowerCase() : null, c.phone ?? null, c.mobile ?? null, c.ice ?? null, contactSource(c.src), status, c.showroom ?? null, tags],
           sql: `INSERT INTO contacts (ext_id, kind, first_name, last_name, email, phone, mobile, ice, source, status, showroom, tags)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(ext_id) DO UPDATE SET kind = excluded.kind, first_name = excluded.first_name, last_name = excluded.last_name, email = excluded.email,
-                  phone = excluded.phone, mobile = excluded.mobile, ice = excluded.ice, source = COALESCE(excluded.source, contacts.source),
+                ON CONFLICT(ext_id) DO UPDATE SET
+                  kind = CASE WHEN contacts.kind = 'particulier' THEN excluded.kind ELSE contacts.kind END,
+                  first_name = COALESCE(excluded.first_name, contacts.first_name), last_name = COALESCE(excluded.last_name, contacts.last_name),
+                  email = COALESCE(excluded.email, contacts.email), phone = COALESCE(excluded.phone, contacts.phone),
+                  mobile = COALESCE(excluded.mobile, contacts.mobile), ice = COALESCE(excluded.ice, contacts.ice), source = COALESCE(excluded.source, contacts.source),
                   status = CASE WHEN contacts.status = 'client' THEN 'client' ELSE excluded.status END, showroom = excluded.showroom, updated_at = datetime('now')`,
         });
       }

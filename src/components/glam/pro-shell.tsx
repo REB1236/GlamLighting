@@ -4,7 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { logoutFn } from "@/lib/pro/auth.functions";
 import { isStaff, ROLE_LABEL } from "@/lib/pro/perms";
 
-import { entryFor, menuFor } from "./admin-nav";
+import { entryFor, menuFor, tabsFor, type MenuEntry } from "./admin-nav";
 
 import { whatsappLink } from "./pro-ui";
 
@@ -47,7 +47,9 @@ export function ProShell({ me, children }: { me: Me; children: ReactNode }) {
   useEffect(() => setOpen(false), [path]);
   const staff = isStaff(me.user.role);
   const entry = staff ? entryFor(path) : null;
-  const tabs = entry && entry.tabs.length > 1 ? entry.tabs : null;
+  const entryTabs = entry ? tabsFor(me.user.role, entry).map((t): [string, string] => [t.href, t.label]) : [];
+  const tabs = entryTabs.length > 1 ? entryTabs : null;
+  const menu = staff ? menuFor(me.user.role) : { later: [], main: [] };
   const wa = whatsappLink(me.advisor?.whatsapp, `Bonjour ${me.advisor?.name ?? ""}, `);
 
   async function logout() {
@@ -55,24 +57,29 @@ export function ProShell({ me, children }: { me: Me; children: ReactNode }) {
     await router.navigate({ to: "/pro/connexion" });
   }
 
+  const menuLink = (m: MenuEntry) => (
+    <Link activeOptions={{ exact: true }} aria-current={entry === m ? "page" : undefined} className="pro-nav-entry" key={m.label} to={tabsFor(me.user.role, m)[0].href}>
+      <span>{m.label}</span>
+      <small>{m.sub}</small>
+    </Link>
+  );
+
   const nav = (
     <>
       {staff ? (
         <nav aria-label="Administration" className="pro-nav pro-nav-admin pro-nav-staff">
-          {menuFor(me.user.role).map((m) => {
-            const current = entry?.href === m.href;
-            return (
-              <Link aria-current={current ? "page" : undefined} className="pro-nav-entry" key={m.href} to={m.href}>
-                <span>{m.label}</span>
-                <small>{m.sub}</small>
-              </Link>
-            );
-          })}
+          {menu.main.map(menuLink)}
           <Link aria-current={isActive(path, "/pro/notifications") ? "page" : undefined} className="pro-nav-entry" to="/pro/notifications">
             <span>
               Notifications {me.unread ? <span className="pro-nav-count">{me.unread}</span> : null}
             </span>
           </Link>
+          {menu.later.length ? (
+            <details className="pro-nav-later" key={entry?.later ? "open" : "closed"} open={entry?.later}>
+              <summary>Autres modules ({menu.later.length})</summary>
+              {menu.later.map(menuLink)}
+            </details>
+          ) : null}
         </nav>
       ) : (
         <nav aria-label="Espace professionnel" className="pro-nav">
@@ -145,7 +152,7 @@ export function ProShell({ me, children }: { me: Me; children: ReactNode }) {
         {tabs ? (
           <nav aria-label={entry?.label} className="pro-tabs">
             {tabs.map(([href, label]) => (
-              <Link aria-current={entryTab(path, tabs) === href ? "page" : undefined} key={href} to={href}>
+              <Link activeOptions={{ exact: true }} aria-current={entryTab(path, tabs) === href ? "page" : undefined} key={href} to={href}>
                 {label}
               </Link>
             ))}
