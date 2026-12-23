@@ -52,7 +52,7 @@ function Queue() {
             Suivi de l'équipe et import
           </Link>
           <Link className="pro-btn-line" to="/pro/admin/prospection/recovery">
-            Clients pros à relancer
+            Anciens clients à relancer
           </Link>
         </form>
       ) : null}

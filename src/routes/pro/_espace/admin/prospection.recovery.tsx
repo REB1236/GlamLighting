@@ -21,7 +21,7 @@ export const Route = createFileRoute("/pro/_espace/admin/prospection/recovery")(
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) =>
     recoveryListFn({ data: { kind: deps.kind || undefined, page: deps.page, q: deps.q || undefined, state: deps.state } }),
-  head: () => ({ meta: [{ title: "Clients pros à relancer · Prospection | GLAM lighting" }] }),
+  head: () => ({ meta: [{ title: "Anciens clients à relancer · Prospection | GLAM lighting" }] }),
   component: Recovery,
 });
 
@@ -53,8 +53,8 @@ function Recovery() {
     <>
       <PageHead
         kicker="Prospection · Revenue Recovery"
-        lead="Les clients professionnels qui n'ont rien acheté depuis 12 mois, du plus gros acheteur au plus petit. Ils connaissent déjà GLAM : c'est le chiffre d'affaires le plus rapide à récupérer."
-        title="Clients pros à relancer"
+        lead="Les clients professionnels, et les gros clients de tout type (20 000 MAD et plus), qui n'ont rien acheté depuis 12 mois, du plus gros acheteur au plus petit. Ils connaissent déjà GLAM : c'est le chiffre d'affaires le plus rapide à récupérer."
+        title="Anciens clients à relancer"
       >
         <Link className="pro-btn-line" to="/pro/admin/prospection">
           Mes appels du jour
@@ -69,7 +69,7 @@ function Recovery() {
       {msg ? <Notice tone="ok">{msg}</Notice> : null}
 
       <div className="ax-kpis">
-        <Kpi label="Clients pros dormants" value={d.kpi.n} />
+        <Kpi label="Clients dormants" value={d.kpi.n} />
         <Kpi label="Ce qu'ils ont acheté (TTC, depuis 2020)" value={mad(d.kpi.value)} />
         <Kpi label="Mis dans une liste d'appels" value={d.kpi.queued} />
         <Kpi label="Déjà appelés" value={d.kpi.called} />
@@ -94,7 +94,7 @@ function Recovery() {
             <span className="pro-label">Cible</span>
             <select defaultValue={sp.kind ?? ""} name="kind">
               <option value="">Toutes</option>
-              {PRO_KINDS.map((k) => (
+              {(["particulier", ...PRO_KINDS] as (keyof typeof CONTACT_KINDS)[]).map((k) => (
                 <option key={k} value={k}>
                   {CONTACT_KINDS[k]}
                 </option>

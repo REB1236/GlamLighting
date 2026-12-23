@@ -27,7 +27,7 @@ function Strategic() {
         title="Clients stratégiques"
       >
         <Link className="pro-btn-line" to="/pro/admin/prospection/recovery">
-          Clients pros à relancer
+          Anciens clients à relancer
         </Link>
       </PageHead>
       <div className="ax-kpis">

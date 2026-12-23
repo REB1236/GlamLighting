@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 
+import { mad } from "@/components/glam/admin-ui";
 import { fmtDate, whatsappLink } from "@/components/glam/pro-ui";
 import { CONTACT_KINDS } from "@/lib/admin/options";
 import type { QueueItem } from "@/lib/admin/prospection.functions";
@@ -78,6 +79,11 @@ export function QueueList({ items, today, empty }: { items: QueueItem[]; today: 
                 {p.city ? ` · ${p.city}` : ""}
                 {p.company && p.first_name ? ` · ${p.company_contact_id ? p.company : [p.first_name, p.last_name].filter(Boolean).join(" ")}` : ""}
               </span>
+              {p.ca ? (
+                <span className="pro-list-meta">
+                  <strong>{mad(p.ca)}</strong> achetés · dernier achat le {fmtDate(p.last_buy)}
+                </span>
+              ) : null}
               <span className="pro-list-meta">
                 {p.source_label === RECOVERY_SOURCE ? "Client à relancer · " : ""}
                 {step ?? stageLabel(p.stage)}

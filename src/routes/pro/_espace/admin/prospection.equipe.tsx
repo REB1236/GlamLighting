@@ -2,8 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 
-import { Kpi } from "@/components/glam/admin-ui";
-import { Notice, PageHead, Pager, useAction } from "@/components/glam/pro-ui";
+import { Kpi, mad } from "@/components/glam/admin-ui";
+import { fmtDate, Notice, PageHead, Pager, useAction } from "@/components/glam/pro-ui";
 import { kindLabel, outcomeLabel, prospectName, stageLabel } from "@/components/glam/prospection-ui";
 import { CONTACT_KINDS } from "@/lib/admin/options";
 import { assignProspectsFn, distributeProspectsFn, importProspectsFn, prospectListFn, prospectsFromCrmFn } from "@/lib/admin/prospection.functions";
@@ -46,7 +46,7 @@ function Team() {
           Mes appels du jour
         </Link>
         <Link className="pro-btn" to="/pro/admin/prospection/recovery">
-          Clients pros à relancer
+          Anciens clients à relancer
         </Link>
         {d.manager ? (
           <Link className="pro-btn-line" to="/pro/admin/prospection/strategiques">
@@ -187,6 +187,8 @@ function Team() {
                 <th>Prospect</th>
                 <th>Cible</th>
                 <th>Ville</th>
+                <th className="num">CA généré</th>
+                <th>Dernier achat</th>
                 <th>Étape</th>
                 <th>Dernier appel</th>
                 <th>Commercial</th>
@@ -212,6 +214,8 @@ function Team() {
                   </td>
                   <td>{kindLabel(r.kind)}</td>
                   <td>{r.city ?? ""}</td>
+                  <td className="num">{r.ca ? mad(r.ca) : "—"}</td>
+                  <td>{r.last_buy ? fmtDate(r.last_buy) : "—"}</td>
                   <td>{stageLabel(r.stage)}</td>
                   <td>{outcomeLabel(r.last_outcome)}</td>
                   <td>{r.owner ?? "—"}</td>

@@ -306,6 +306,16 @@ export const RECOVERY = {
     "Sur quels projets travaillez-vous en ce moment, et à quelle étape en êtes-vous ?",
     "Qui choisit l'éclairage sur ces projets : vous, le client, un architecte ?",
   ],
+  // Filed as a private person in the ERP: may be a household or a company, so the words fit both.
+  anglePerson:
+    "Ancien client qui a beaucoup acheté chez GLAM, mais plus rien depuis au moins 12 mois. L'ERP le classe en particulier, mais c'est parfois une société : écoutez, puis corrigez sa fiche. L'objectif est de reprendre contact, sans insister.",
+  openerPerson:
+    "Bonjour {contact}, {commercial} de GLAM lighting, le showroom de l'Agdal. Vous avez déjà acheté vos luminaires chez nous et je vous appelle pour savoir si tout va bien : est-ce que je vous dérange ?",
+  questionsPerson: [
+    "Vos luminaires vous donnent-ils toujours satisfaction ? Un souci à régler, une ampoule ou une pièce à remplacer ?",
+    "Avez-vous un projet en ce moment : une pièce à refaire, une nouvelle maison, un bureau ou un local ?",
+    "Était-ce pour vous ou pour une société ? À quel nom devons-nous garder votre fiche ?",
+  ],
 };
 
 /** Follow-up messages of the sequence, sent by the rep after checking them (never automatically). */

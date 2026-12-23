@@ -81,10 +81,18 @@ export interface QueueItem {
   seq_step: number;
   source_label: string | null;
   company_contact_id: number | null;
+  /** Revenue of the client since the beginning (every record of the same client), cancelled sales left out. */
+  ca: number | null;
+  last_buy: string | null;
 }
 
+/** Sales of a prospect: made in their name, their company's, or by the people attached to it. */
+const CLIENT_SALES = `FROM sales s WHERE s.status NOT IN ('annulee','transfert') AND s.contact_id IN (SELECT y.id FROM contacts y
+  WHERE y.merged_into IS NULL AND (y.id = COALESCE(c.company_contact_id, c.id) OR y.company_contact_id = COALESCE(c.company_contact_id, c.id)))`;
+
 const QUEUE_SELECT = `SELECT p.contact_id, c.kind, c.first_name, c.last_name, c.company, c.phone, c.mobile, c.email, c.city,
-  p.stage, p.priority, p.next_call_at, p.attempts, p.last_outcome, p.last_call_at, p.why, p.owner_id, p.seq_step, p.source_label, c.company_contact_id
+  p.stage, p.priority, p.next_call_at, p.attempts, p.last_outcome, p.last_call_at, p.why, p.owner_id, p.seq_step, p.source_label, c.company_contact_id,
+  (SELECT SUM(s.total_ttc) ${CLIENT_SALES}) AS ca, (SELECT MAX(s.sold_at) ${CLIENT_SALES}) AS last_buy
   FROM prospects p JOIN contacts c ON c.id = p.contact_id`;
 
 /** A record, its company and the people attached to it: one client (three ? bound to the same id). */
@@ -111,7 +119,7 @@ export const prospectionQueueFn = createServerFn({ method: "GET" })
       // New prospects and unanswered ones whose retry date has come.
       all<QueueItem>(
         `${QUEUE_SELECT} WHERE c.direction_only = 0 AND p.owner_id = ? AND p.do_not_contact = 0 AND p.stage = 'a_appeler'
-         AND (p.next_call_at IS NULL OR p.next_call_at <= ?) ORDER BY p.priority, p.attempts, p.created_at LIMIT 40`,
+         AND (p.next_call_at IS NULL OR p.next_call_at <= ?) ORDER BY p.priority, p.attempts, COALESCE(ca, 0) DESC, p.created_at LIMIT 40`,
         owner,
         today,
       ),
@@ -242,9 +250,9 @@ export const prospectFn = createServerFn({ method: "GET" })
         close: fill(s.close, vars),
         emailBody: fill(s.emailBody, vars),
         emailSubject: fill(s.emailSubject, vars),
-        angle: recovery ? RECOVERY.angle : s.angle,
-        opener: fill(recovery ? RECOVERY.opener : s.opener, vars),
-        questions: recovery ? RECOVERY.questions : s.questions,
+        angle: recovery ? (p.kind === "particulier" ? RECOVERY.anglePerson : RECOVERY.angle) : s.angle,
+        opener: fill(recovery ? (p.kind === "particulier" ? RECOVERY.openerPerson : RECOVERY.opener) : s.opener, vars),
+        questions: recovery ? (p.kind === "particulier" ? RECOVERY.questionsPerson : RECOVERY.questions) : s.questions,
         segment: seg,
         whatsapp: fill(s.whatsapp, vars),
       },
@@ -527,7 +535,7 @@ export const prospectListFn = createServerFn({ method: "GET" })
     const [rows, total, stages, people, perRep] = await Promise.all([
       all<QueueItem & { owner: string | null }>(
         `${QUEUE_SELECT.replace("FROM prospects p JOIN contacts c ON c.id = p.contact_id", ", u.first_name || ' ' || u.last_name AS owner FROM prospects p JOIN contacts c ON c.id = p.contact_id LEFT JOIN users u ON u.id = p.owner_id")}
-         ${where} ORDER BY p.priority, p.updated_at DESC LIMIT ? OFFSET ?`,
+         ${where} ORDER BY p.priority, COALESCE(ca, 0) DESC, p.updated_at DESC LIMIT ? OFFSET ?`,
         ...args,
         PAGE,
         (page - 1) * PAGE,
@@ -741,8 +749,11 @@ const realMail = (a: string) => `(${a}.email IS NOT NULL AND ${a}.email NOT LIKE
 /** The records that make one client: a company and the people attached to it (or a record alone). */
 const MEMBERS = (g: string) => `(SELECT y.id FROM contacts y WHERE y.merged_into IS NULL AND (y.id = ${g} OR y.company_contact_id = ${g}))`;
 
+/** The ERP files many companies as private persons: from this revenue on, any client is worth a call. */
+const BIG_CLIENT = 20000;
+
 /**
- * Professional clients with nothing bought for 12 months. A person attached to their company counts once:
+ * Professional clients, and big clients of any kind, with nothing bought for 12 months. A person attached to their company counts once:
  * one row, on the person, with the purchases made in both names.
  */
 const DORMANT = `WITH b AS (
@@ -762,7 +773,7 @@ const DORMANT = `WITH b AS (
       CASE WHEN ${realMail("r")} THEN r.email WHEN ${realMail("co")} THEN co.email END AS email, COALESCE(r.city, co.city) AS city,
       grp.n, grp.total, grp.first_at, grp.last_at, CASE WHEN grp.rep IS NOT NULL THEN co.id END AS company_contact_id
     FROM grp JOIN contacts r ON r.id = COALESCE(grp.rep, grp.g) JOIN contacts co ON co.id = grp.g
-    WHERE grp.direction = 0 AND grp.strategic = 0 AND grp.pro = 1 AND r.status != 'inactif' AND co.status != 'inactif' AND (grp.is_client = 1 OR grp.n > 0)
+    WHERE grp.direction = 0 AND grp.strategic = 0 AND (grp.pro = 1 OR grp.total >= ${BIG_CLIENT}) AND r.status != 'inactif' AND co.status != 'inactif' AND (grp.is_client = 1 OR grp.n > 0)
       AND (grp.last_at IS NULL OR grp.last_at < date('now', '-12 months'))
       AND (COALESCE(r.phone, co.phone, r.mobile, co.mobile) IS NOT NULL OR ${realMail("r")} OR ${realMail("co")})
   )`;
@@ -871,7 +882,7 @@ export const recoveryAddFn = createServerFn({ method: "POST" })
     const stmts = todo.flatMap((r, i) => {
       const owner = data.ownerIds[i % data.ownerIds.length];
       const why = r.n
-        ? `Client pro : ${r.n > 1 ? `${r.n} achats pour ${mad(r.total)} TTC, du ${frDate(r.first_at)} au ${frDate(r.last_at)}` : `1 achat de ${mad(r.total)} TTC le ${frDate(r.last_at)}`}.${r.brands ? ` Marques : ${r.brands}.` : ""} Plus rien depuis.`
+        ? `${r.kind === "particulier" ? "Ancien client" : "Client pro"} : ${r.n > 1 ? `${r.n} achats pour ${mad(r.total)} TTC, du ${frDate(r.first_at)} au ${frDate(r.last_at)}` : `1 achat de ${mad(r.total)} TTC le ${frDate(r.last_at)}`}.${r.brands ? ` Marques : ${r.brands}.` : ""} Plus rien depuis.`
         : "Client pro selon l'ERP, sans achat rattaché à sa fiche ces 12 derniers mois.";
       return [
         {
